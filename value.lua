@@ -512,7 +512,7 @@ local StickerIndexSig = nil
 local function StickerIndex()
 	-- Reuse GearImage loader path; a nil result means types not loaded yet.
 	GearImage("Tide Popper")
-	const Types = Shared.GetStickerTypes()
+	const Types = StickerTypesCache
 	if type(Types) ~= "table" or next(Types) == nil then return nil end
 	-- A partial first read must not freeze the index (and the category
 	-- pictures picked from it) forever: fingerprint names+images and
@@ -876,7 +876,7 @@ local TradeImgCacheFor, TradeImgCacheCount, TradeImgIndex = nil, -1, nil
 local function TradeImageName(Image)
 	if type(Image) ~= "string" or Image == "" then return nil end
 	GearImage("Tide Popper") -- lazy-load sticker types, same path as rows
-	const Types = Shared.GetStickerTypes()
+	const Types = StickerTypesCache
 	if type(Types) ~= "table" or next(Types) == nil then return nil end
 	local Count = 0
 	for _ in pairs(Types) do Count += 1 end

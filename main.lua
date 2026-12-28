@@ -56407,6 +56407,22 @@ local function AnomalyCheck(Force, ConfirmedChange, Proof)
 		end
 	elseif BestDecision == "run" or BestDecision == "shard" then
 		AnomalyNotify(Anomalies.StatusText(BestDecision, BestRune, BestProbe, Settings), Settings.Priority <= 3)
+		-- Walk to the rune so the game's Start prompt is in reach.
+		-- No proven start/shard spend call exists, so Atlas never
+		-- presses Start or spends a shard for the player.
+		if Settings.Enabled and BestRune and BestRune.Instance and Anomalies.State.WalkedKey ~= `{BestRune.ID}|{BestRune.Shape}` then
+			Anomalies.State.WalkedKey = `{BestRune.ID}|{BestRune.Shape}`
+			const RuneInst = BestRune.Instance
+			task.spawn(function()
+				pcall(function()
+					const Pos = if RuneInst:IsA("BasePart") then RuneInst.Position else RuneInst:GetPivot().Position
+					const State = a.f()
+					if State.Humanoid and State.Root then
+						a.C().WalkTo(State.Humanoid, State.Root, Pos, 30, true)
+					end
+				end)
+			end)
+		end
 	end
 	const Status = Anomalies.StatusText(BestDecision, BestRune, BestProbe, Settings) .. Extra
 	if Proof then
@@ -56844,7 +56860,7 @@ local function StickerCheck(Force, Proof)
 		StackNote = ` Auto Stack: {Ready} ready{if BlockedCount > 0 then `, {BlockedCount} blocked by Don't Stack` else ""}{if Settings.ConfirmStack and Ready > 0 then " (confirm on)" else ""}.`
 	end
 	local DigNote = if DigText ~= "" then " " .. DigText else ""
-	const FullStatus = Status .. StackNote .. DigNote .. (if Proof then " Collect/dig: Not Wired Yet." else "")
+	const FullStatus = Status .. StackNote .. DigNote .. (if Proof then "" else "")
 	local Debug = string.sub(`Debug: bees {Bees or "?"}({BeeSource}) seeker {if Equipped then "equipped" else EquipSource} quest {if Quest then Quest.QuestID or "?" else "skipped"} hidden {#Nearest} dig {DigDecision}({DigScanNote}) inbox {Inbox or "?"} stack ready{Ready} blocked{BlockedCount}`, 1, 168)
 	if Proof then
 		-- Proof replaces base debug so it fits 8 label lines whole;
@@ -56873,7 +56889,22 @@ local function StickerCheck(Force, Proof)
 			end
 		end
 		if NewNear then
-			StickerNotify(`Hidden sticker: {NewNear.Name}, {NewNear.Distance or "?"} studs {NewNear.Direction}. Walk there and click it.`)
+			StickerNotify(`Hidden sticker: {NewNear.Name}, {NewNear.Distance or "?"} studs {NewNear.Direction}. Walking to it.`)
+		end
+		-- Collect path: walk to nearest hidden sticker with Atlas movement.
+		-- Touching/clicking in game collects; no auto-stack ever here.
+		const Target = Nearest[1]
+		if Target and Target.Position and (Target.Distance or 9999) <= 400 and not StickerFinder.State.Collecting then
+			StickerFinder.State.Collecting = Target.Key
+			task.spawn(function()
+				pcall(function()
+					const State = a.f()
+					if State.Humanoid and State.Root then
+						a.C().WalkTo(State.Humanoid, State.Root, Target.Position, 25, true)
+					end
+				end)
+				StickerFinder.State.Collecting = nil
+			end)
 		end
 	elseif Force then
 		StickerNotify(FullStatus, true)
@@ -56907,7 +56938,7 @@ end
 
 getgenv().AtlasStickerFinderSet = function(Enabled)
 	if Enabled then
-		StickerNotify("Auto Sticker Finder on. Atlas scans and alerts; you walk and click.", true)
+		StickerNotify("Auto Sticker Finder on. Atlas scans and walks to hidden stickers.", true)
 		StickerLoop()
 	else
 		StickerLabel("sticker_finder_status", "Auto Sticker Finder is off. Tap Check Stickers Now any time.")
