@@ -1,3 +1,5 @@
+if getgenv().AtlasBetaLoaded then pcall(function() game:GetService("StarterGui"):SetCore("SendNotification",{Title="Atlas",Text="Already running - not loading twice",Duration=6}) end) return end
+getgenv().AtlasBetaLoaded = true
 local function N(t,m) pcall(function() game:GetService("StarterGui"):SetCore("SendNotification",{Title=t,Text=tostring(m):sub(1,180),Duration=10}) end) end
 N("Atlas","Loading")
 for _,Name in ipairs({"main.lua","panel.lua","value.lua"}) do
