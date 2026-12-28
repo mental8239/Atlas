@@ -158,7 +158,8 @@ local function NormalizeImage(Image)
 	if type(Image) ~= "string" or Image == "" then return "" end
 	Image = string.gsub(Image, "^%s+", "")
 	Image = string.gsub(Image, "%s+$", "")
-	while string.sub(Image, 1, 24) == "rbxassetid://rbxassetid://" do Image = string.sub(Image, 14) end
+	Image = string.gsub(Image, "^rbxassetid://%s+", "rbxassetid://")
+	while string.sub(Image, 1, 26) == "rbxassetid://rbxassetid://" do Image = string.sub(Image, 14) end
 	if string.match(Image, "^%d+$") then return "rbxassetid://" .. Image end
 	return Image
 end
@@ -1386,7 +1387,7 @@ local function BuildCards()
 	-- hive, no mutation/site-gifted, no downside, your color, curated
 	-- seed, smaller. Counts above come from this same list, so the
 	-- pill/title numbers always match the cards on screen.
-	if ActiveFilter ~= "All" then
+	if ActiveFilter ~= "All" or ActiveGoal ~= "All" then
 		table.sort(Matched, function(A, B)
 			if A.IsBest ~= B.IsBest then return A.IsBest end
 			if A.Score.Missing ~= B.Score.Missing then return A.Score.Missing < B.Score.Missing end
@@ -1439,6 +1440,7 @@ local function BuildCards()
 		NameLabel.TextYAlignment = Enum.TextYAlignment.Top
 		NameLabel.LineHeight = 1.1
 		NameLabel.TextWrapped = true
+		NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		NameLabel.TextXAlignment = Enum.TextXAlignment.Left
 		NameLabel.Text = ComboTitle(Combo)
 		NameLabel.Parent = Card
@@ -2737,7 +2739,6 @@ local function RjCheck(Notify)
 end
 getgenv().AtlasRjCheck = function(Notify) task.spawn(function() pcall(RjCheck, Notify == true) end) end
 
--- Don't Stack categories: valuable stickers never auto-stack by default.
 
 getgenv().AtlasPanelShared = { Gui=Gui, GuiParent=GuiParent, Session=Session, LocalPlayer=LocalPlayer, ReplicatedStorage=ReplicatedStorage, MakeDraggable=MakeDraggable, ClampDragPosition=ClampDragPosition, AccentObjects=AccentObjects, AccentHooks=AccentHooks, RefreshAccent=RefreshAccent, GearImage=GearImage, GetBeeImage=GetBeeImage, NormalizeImage=NormalizeImage, PreloadImages=PreloadImages, GetStickerTypes=function() return StickerTypesCache end }
 end

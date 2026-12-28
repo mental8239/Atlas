@@ -15,7 +15,7 @@ const NormalizeImage = Shared.NormalizeImage
 const PreloadImages = Shared.PreloadImages
 local AccentColor = Shared.RefreshAccent()
 local function RefreshAccent() AccentColor = Shared.RefreshAccent() return AccentColor end
-local StickerTypesCache = nil
+-- Don't Stack categories: valuable stickers never auto-stack by default.
 getgenv().AtlasDontStackCategories = getgenv().AtlasDontStackCategories or {}
 for _, Cat in ipairs({ "Star Signs", "Hive Skins", "Cub Skins", "Vouchers" }) do
 	if getgenv().AtlasDontStackCategories[Cat] == nil then getgenv().AtlasDontStackCategories[Cat] = true end
@@ -237,14 +237,14 @@ ValueCatRow.Position = UDim2.fromOffset(10, 120)
 ValueCatRow.BackgroundTransparency = 1
 ValueCatRow.BorderSizePixel = 0
 ValueCatRow.ScrollBarThickness = 0
-ValueCatRow.CanvasSize = UDim2.fromOffset(#ValueCats * 92, 0)
+ValueCatRow.CanvasSize = UDim2.fromOffset(#ValueCats * 104, 0)
 ValueCatRow.ZIndex = 1002
 ValueCatRow.Parent = ValuePanel
 const ValueCatButtons = {}
 for I, Cat in ipairs(ValueCats) do
 	const Btn = Instance.new("TextButton")
-	Btn.Size = UDim2.fromOffset(86, 36)
-	Btn.Position = UDim2.fromOffset((I - 1) * 92, 0)
+	Btn.Size = UDim2.fromOffset(98, 36)
+	Btn.Position = UDim2.fromOffset((I - 1) * 104, 0)
 	Btn.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
 	Btn.TextColor3 = Color3.new(1, 1, 1)
 	Btn.Font = Enum.Font.GothamBold
@@ -450,7 +450,17 @@ local function ValueFetch(ForceRefresh)
 			if type(Body) == "string" and Body ~= "" and (not Status or (Status >= 200 and Status < 300)) then
 				const HttpService = game:GetService("HttpService")
 				const Ok, Decoded = pcall(HttpService.JSONDecode, HttpService, Body)
-				if Ok and type(Decoded) == "table" and #Decoded > 0 and type(Decoded[1]) == "table" and type(Decoded[1].name) == "string" then Items = Decoded break end
+				if Ok and type(Decoded) == "table" and #Decoded > 0 then
+					-- Shape-valid = most items carry a usable name and a
+					-- positive finite value; a few odd rows are filtered
+					-- at render, a mostly-garbage body is a failed fetch.
+					local Valid = 0
+					for _, It in ipairs(Decoded) do
+						if type(It) == "table" and type(It.name) == "string" and It.name ~= ""
+							and type(It.value) == "number" and It.value > 0 and It.value < math.huge then Valid += 1 end
+					end
+					if Valid > 0 and Valid * 2 >= #Decoded then Items = Decoded break end
+				end
 			end
 			-- Retry transient only: network/no status, 429, 5xx. Other 4xx will not heal.
 			if Status and Status >= 400 and Status < 500 and Status ~= 429 then break end
@@ -630,9 +640,30 @@ local function ValueImage(Item)
 	if type(Basic) == "table" and type(Basic.Thumbnail) == "string" and Basic.Thumbnail ~= "" then return Basic.Thumbnail, false end
 	return nil, false
 end
+-- Category pill counts from the loaded data (valid items only, same
+-- match rule as the filter), so a simple player sees where the
+-- values are before tapping. No data yet = plain category name.
+local function UpdateValueCatCounts()
+	for _, Cat in ipairs(ValueCats) do
+		const Btn = ValueCatButtons[Cat]
+		if Btn then
+			if not ValueItems then Btn.Text = Cat
+			else
+				local N = 0
+				for _, Item in ipairs(ValueItems) do
+					if type(Item) == "table" and type(Item.name) == "string" and Item.name ~= "" and type(Item.value) == "number"
+						and Item.value > 0 and Item.value < math.huge
+						and (Cat == "All" or Item.category == Cat or ValueNorm(Item.categorySlug) == ValueNorm(Cat)) then N += 1 end
+				end
+				Btn.Text = `{Cat} ({N})`
+			end
+		end
+	end
+end
 local ValueRenderGen = 0
 local function ValueRender()
 	ValueRenderGen += 1
+	UpdateValueCatCounts()
 	const RenderGen = ValueRenderGen
 	for _, Child in ipairs(ValueList:GetChildren()) do
 		if Child:IsA("Frame") then Child:Destroy() end
@@ -646,17 +677,38 @@ local function ValueRender()
 	-- item the player typed. No search keeps API order.
 	const Matches = {}
 	for Index, Item in ipairs(ValueItems) do
-		if type(Item) ~= "table" or type(Item.name) ~= "string" or type(Item.value) ~= "number" then continue end
+		-- Unknown/invalid is never a price: zero, negative, NaN and
+		-- infinite values are skipped, never rendered as 0 stars.
+		if type(Item) ~= "table" or type(Item.name) ~= "string" or Item.name == "" or type(Item.value) ~= "number"
+			or Item.value <= 0 or Item.value >= math.huge or Item.value ~= Item.value then continue end
 		if ValueCat ~= "All" and Item.category ~= ValueCat and ValueNorm(Item.categorySlug) ~= ValueNorm(ValueCat) then continue end
 		local Score = 0
 		if Query ~= "" then
 			const NameNorm = ValueNorm(Item.name)
-			if QueryNorm ~= "" and NameNorm == QueryNorm then Score = 0
+			const NameLower = string.lower(Item.name)
+			const CatLower = string.lower(tostring(Item.category or ""))
+			-- Singular fallback: "stickers" / "poppers" still find the
+			-- singular item names the API actually carries.
+			const Singular = string.gsub(QueryNorm, "s$", "")
+			if QueryNorm ~= "" and (NameNorm == QueryNorm or NameNorm == Singular) then Score = 0
 			elseif QueryNorm ~= "" and string.sub(NameNorm, 1, #QueryNorm) == QueryNorm then Score = 1
-			elseif string.find(" " .. string.lower(Item.name), " " .. Query, 1, true) then Score = 2
-			elseif string.find(string.lower(Item.name), Query, 1, true) then Score = 3
-			elseif string.find(string.lower(tostring(Item.category or "")), Query, 1, true) then Score = 4
-			else continue end
+			elseif string.find(" " .. NameLower, " " .. Query, 1, true) then Score = 2
+			elseif string.find(NameLower, Query, 1, true)
+				or (Singular ~= "" and Singular ~= QueryNorm and string.find(NameNorm, Singular, 1, true)) then Score = 3
+			elseif string.find(CatLower, Query, 1, true) then Score = 4
+			else
+				-- Any-order words: "popper tide" finds Tide Popper.
+				-- Every typed word must hit the name or category.
+				local Words, AllHit = 0, true
+				for Word in string.gmatch(Query, "%S+") do
+					Words += 1
+					const WNorm = ValueNorm(Word)
+					const WSing = string.gsub(WNorm, "s$", "")
+					if WNorm == "" or not (string.find(NameNorm, WNorm, 1, true) or string.find(NameNorm, WSing, 1, true)
+						or string.find(ValueNorm(Item.category), WNorm, 1, true)) then AllHit = false break end
+				end
+				if Words > 1 and AllHit then Score = 5 else continue end
+			end
 		end
 		table.insert(Matches, { Item = Item, Score = Score, Index = Index })
 	end
@@ -673,7 +725,7 @@ local function ValueRender()
 		if Count > 60 then break end
 		const Row = Instance.new("Frame")
 		Row.LayoutOrder = Count
-		Row.Size = UDim2.new(1, -8, 0, 56)
+		Row.Size = UDim2.new(1, -8, 0, 64)
 		Row.BackgroundColor3 = Color3.fromRGB(33, 33, 33)
 		Row.ZIndex = 1003
 		Row.Parent = ValueList
@@ -685,7 +737,7 @@ local function ValueRender()
 		Stroke.Parent = Row
 		const Tile = Instance.new("Frame")
 		Tile.Size = UDim2.fromOffset(48, 48)
-		Tile.Position = UDim2.fromOffset(4, 4)
+		Tile.Position = UDim2.fromOffset(4, 8)
 		Tile.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
 		Tile.BorderSizePixel = 0
 		Tile.ZIndex = 1004
@@ -707,7 +759,7 @@ local function ValueRender()
 		table.insert(ValueRowImages, { Img = Img, Item = Item })
 		const NameLabel = Instance.new("TextLabel")
 		NameLabel.Size = UDim2.new(1, -64, 0, 16)
-		NameLabel.Position = UDim2.fromOffset(58, 4)
+		NameLabel.Position = UDim2.fromOffset(58, 6)
 		NameLabel.BackgroundTransparency = 1
 		NameLabel.TextColor3 = Color3.new(1, 1, 1)
 		NameLabel.Font = Enum.Font.GothamBold
@@ -718,8 +770,8 @@ local function ValueRender()
 		NameLabel.Text = Item.name
 		NameLabel.Parent = Row
 		const Label = Instance.new("TextLabel")
-		Label.Size = UDim2.new(1, -64, 0, 30)
-		Label.Position = UDim2.fromOffset(58, 22)
+		Label.Size = UDim2.new(1, -64, 0, 38)
+		Label.Position = UDim2.fromOffset(58, 24)
 		Label.BackgroundTransparency = 1
 		Label.TextColor3 = Color3.fromRGB(200, 200, 200)
 		Label.Font = Enum.Font.GothamMedium
@@ -728,15 +780,19 @@ local function ValueRender()
 		Label.TextXAlignment = Enum.TextXAlignment.Left
 		Label.TextYAlignment = Enum.TextYAlignment.Top
 		Label.ZIndex = 1004
-		const Low = if type(Item.valueLow) == "number" then Item.valueLow else Item.value
-		const High = if type(Item.valueHigh) == "number" then Item.valueHigh else Item.value
+		local Low = if type(Item.valueLow) == "number" and Item.valueLow > 0 and Item.valueLow < math.huge then Item.valueLow else Item.value
+		local High = if type(Item.valueHigh) == "number" and Item.valueHigh > 0 and Item.valueHigh < math.huge then Item.valueHigh else Item.value
+		if Low > High then Low, High = High, Low end
 		const Demand = DemandText(Item.demand) or "Demand: unknown"
 		const PicNote = if ExactPic then "" else `  (pic: {tostring(Item.category or "category")} example, not exact)`
-		Label.Text = `{Item.value} stars ({Low}-{High})  {Demand}{if Item.categorySlug == "beequips" then "  Estimate - depends on roll" else ""}{PicNote}`
+		Label.Text = `{Item.value} stars ({Low}-{High})  {Demand}{if Item.categorySlug == "beequips" or Item.category == "Beequips" then "  Estimate - depends on roll" else ""}{PicNote}`
 		Label.Parent = Row
 	end
 	if Count == 0 then
 		ValueHelp.Text = "No values found. Try another search. Unknown is never 0."
+	elseif ValueHelp.Text == "No values found. Try another search. Unknown is never 0." then
+		const AgeText = ValueCacheAge()
+		ValueHelp.Text = `Loaded {#ValueItems} values (cached {AgeText}). Estimate only. Bees/eggs = scam. Never auto-accept.`
 	end
 	-- Preload + IsLoaded retry: a set-but-not-loaded image must not stay
 	-- blank; re-resolve rows whose game data loaded late, up to ~10s.
