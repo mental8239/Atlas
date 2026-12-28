@@ -1407,6 +1407,16 @@ const function r(s, t)
 			return RankS ~= nil
 		end
 	end
+	-- Prioritise Bears: bear quest givers before Onett/Bucko/Riley/
+	-- Honey Bee. My Quest Order above still wins; old sort below
+	-- decides inside each group. List/Priority split unchanged.
+	if d.quest_bear_priority then
+		const BearS = type(s.NPC) == "string" and string.sub(s.NPC, -5) == " Bear"
+		const BearT = type(t.NPC) == "string" and string.sub(t.NPC, -5) == " Bear"
+		if BearS ~= BearT then
+			return BearS
+		end
+	end
 
 const u, v = p(s), p(t)
 	if u ~= v then
@@ -1422,11 +1432,11 @@ const w, x = q(s), q(t)
 	if AmountS ~= AmountT then
 		return AmountS < AmountT
 	end
-	if not Order then
+	if not Order and not d.quest_bear_priority then
 		return false
 	end
-	-- Order on only: deterministic tiebreak so equal quests do not
-	-- shuffle between refreshes. Off/empty keeps the exact old order.
+	-- Order or Prioritise Bears on only: deterministic tiebreak so
+	-- equal quests do not shuffle. Both off/empty = exact old order.
 	const TitleS, TitleT = tostring(s.Title or ""), tostring(t.Title or "")
 	if TitleS ~= TitleT then
 		return TitleS < TitleT
@@ -1727,20 +1737,27 @@ const s = r.Grid.SlotArray
 	const t = r.MatchedTiles
 	const u = r.RevealedTiles
 
-const v = d[`memorymatch_bl_{r.GameType.Name}`]
-local _=type(v) == "table"
+local v = d[`memorymatch_bl_{r.GameType.Name}`]
+if type(v) ~= "table" then
+		v = {}
+	end
 
 const w = r.LastSelectedIndex
 	if w and not t[w] then
 		const x = u[w]
 
-if x and not v[x] then
+if x and v[x] ~= true then
 			for y, z in s do
 				if y ~= w and not t[y] and u[y] == x and z.Tile.Flipped then
 					return { z }
 				end
 			end
 		end
+
+-- A card is already selected: only its mate helps. Clicking a
+		-- known pair elsewhere would spend this chance on a mismatch,
+		-- so explore an unknown card instead (caller fallback).
+		return nil
 	end
 
 for x, y in s do
@@ -1749,7 +1766,7 @@ for x, y in s do
 		end
 
 const z = u[x]
-		if not z or v[z] then
+		if not z or v[z] == true then
 			continue
 		end
 
@@ -1925,8 +1942,10 @@ for I = 1, w do
 			end
 
 if #H == 0 then
+				const AtlasBl = d[`memorymatch_bl_{t.GameType.Name}`]
 				for I = 1, w do
-					if not F[I] and x[I].Tile.Flipped then
+					if not F[I] and x[I].Tile.Flipped
+						and not (type(AtlasBl) == "table" and G[I] and AtlasBl[G[I]] == true) then
 						table.insert(H, I)
 					end
 				end
@@ -3963,7 +3982,8 @@ end
 const d = request or http_request
 const e = a.f()
 
-const function f(g, h)
+-- q = quiet: secret-URL call, never log the raw error or body.
+const function f(g, h, q)
 if not e.Active then
 		return nil, nil
 	end
@@ -3971,7 +3991,7 @@ if not e.Active then
 const i, j = pcall(d, g)
 	if not i or not j then
 		const k = e.Console
-k.Error(h, j)
+k.Error(h, if q then "request failed" else j)
 		return nil, nil
 	end
 
@@ -3981,7 +4001,7 @@ k.Error(h, j.StatusCode)
 
 const l= if j.Headers then j.Headers["Content-Type"] else nil
 
-if not l or not l:find("text/html", 1, true) then
+if not q and (not l or not l:find("text/html", 1, true)) then
 			warn(j.Body or j.StatusMessage)
 		end
 
@@ -4076,12 +4096,20 @@ if q then
 			end
 		elseif x == "g" then
 			-- Graph webhook: only send when the player turned it on and
-			-- pasted a URL. Off/empty must never POST (was: always sent).
-			if c.webhook_graph ~= true or type(c.webhook_graph_url) ~= "string" or not string.find(c.webhook_graph_url, "%S") then
+			-- pasted a full https URL (trimmed, same rule as the main
+			-- webhook). Off/empty/http/garbage must never POST.
+			const GraphUrl = if type(c.webhook_graph_url) == "string"
+				then string.match(c.webhook_graph_url, "^%s*([Hh][Tt][Tt][Pp][Ss]://%S+)%s*$") else nil
+			if c.webhook_graph ~= true or not GraphUrl then
 				return
 			end
+			if os.clock() - (getgenv().AtlasWebhookGraphAt or -1000) < 30 then
+				return
+			end
+			getgenv().AtlasWebhookGraphAt = os.clock()
 			const y = o:JSONEncode{
 				username = "Atlas BSS",
+				allowed_mentions = { parse = {} },
 				avatar_url = i"icon.png",
 				embeds = {
 					{
@@ -4106,10 +4134,10 @@ const z = '--boundary\nContent-Disposition: form-data; name="payload_json"\n\n'
 
 h({
 				Method = "POST",
-				Url = c.webhook_graph_url,
+				Url = GraphUrl,
 				Headers = { ["Content-Type"] = "multipart/form-data; boundary=boundary" },
 				Body = z,
-			}, "Failed to send graph:")
+			}, "Failed to send graph:", true)
 		end
 	end)
 
@@ -6476,6 +6504,9 @@ const function m(
 	q
 )
 const r = p or f.Cache()
+	if type(r) ~= "table" or type(r.Eggs) ~= "table" or type(r.PlayerActiveTimes) ~= "table" then
+		return true
+	end
 	const s = r.PlayerActiveTimes
 
 -- Read-only have-counts from real inventory (5s throttle); no goal
@@ -6489,26 +6520,27 @@ if type(r.Eggs) == "table" and os.clock() - AtlasMaterialsLabelAt >= 5 then
 end
 
 const t = e.materials and not (o and o.Skip)
-	const u = r.Abilities and r.Abilities["Star Saw"] ~= nil
+	const u = type(r.Abilities) == "table" and r.Abilities["Star Saw"] ~= nil
 
 const v = workspace:GetServerTimeNow()
 	local w, x, y
 
 for z, A in k do
-		if (r.Eggs[A.EggType] or 0) <= 0 then
+		const AtlasHave = r.Eggs[A.EggType]
+		if type(AtlasHave) ~= "number" or AtlasHave ~= AtlasHave or AtlasHave <= 0 then
 			continue
 		end
 
 const B = A.Name
 		const C = s[B]
 
-const D = if C then v - C else math.huge
+const D = if C == nil then math.huge elseif type(C) == "number" and C == C then v - C else 0
 		local E = false
 
 if B == "Gumdrops" and D > 2.5 then
 			E = (o and o.Gumdrops) or g"Unlimited Gumdrops"~= nil
 		elseif B == "Stinger" and o then
-			E = (o.Stingers and D > 29) or (o.StarSaw and u and D > 10)
+			E = (o.Stingers == true and D > 29) or (o.StarSaw == true and u and D > 10)
 		elseif B == "Enzymes" and o then
 			E = o.Enzymes and D > 600
 		elseif B == "Oil" and o then
@@ -6745,7 +6777,7 @@ const m= {
 if j == "Stinger" then
 
 table.insert(m, d.Switch("Auto Star Saw", k .. "_star_saw", false, {
-			Tooltip = "Uses stingers when you have Star Saw and another SSA passive active.",
+			Tooltip = "Uses Stingers when Materials + Stinger are on, you have Star Saw, and a Pop/Scorching/Gummy aura is up.",
 		}))
 	else
 		for n, o in f do
@@ -7896,15 +7928,18 @@ ak.BackgroundTransparency = 1
 const ak = af:Clone()
 	ak.Text = ah
 
+local b = ak
 if ai then
-		ac.GetEvents(ai).Update = function(b)
-			if type(b) == "string" then
-				ak.Text = b
+		ac.GetEvents(ai).Update = function(AtlasText)
+			if type(AtlasText) == "string" then
+				ak.Text = AtlasText
+				if not (aj and aj.ShowIf) then
+					ad.SetVisible(b, AtlasText ~= "", true)
+				end
 			end
 		end
 	end
 
-local b = ak
 	if aj and aj.Indent then
 		b = Instance.new"Frame"
 b.BackgroundTransparency = 1
@@ -7922,7 +7957,10 @@ ak.Position = UDim2.fromOffset(22, 0)
 		ak.Parent = b
 	end
 
-ad.Bind(b, aj and aj.ShowIf)
+if not (aj and aj.ShowIf) and (ah == nil or ah == "") then
+		b.Visible = false
+	end
+	ad.Bind(b, aj and aj.ShowIf)
 	b.Parent = ag
 	return ak
 end
@@ -8717,13 +8755,338 @@ af("changelogs_open", function()
 			end)
 		end
 	end
+	-- Main webhook: sends only when Enable Webhook is on and a full
+	-- https URL is pasted (Send Test: explicit tap + URL, 30s between
+	-- tests). Honey/Pollen/Capacity are read from CoreStats, the same
+	-- values Home/Farming already use. Payload is only those numbers:
+	-- no player name/id, no URL/key. Send Items adds top Cache().Eggs
+	-- counts (same inventory Materials/RJ use); Send Drives adds Eggs
+	-- drive/cog counts (same match Toys+Drives check uses); Send
+	-- Planters adds Eggs planter-name counts (Items excludes those
+	-- names, so each switch alone controls its section); Balloon adds
+	-- hive-balloon/blessing status only (pollen amount unproven, never
+	-- sent); Quest Done adds ready-to-turn-in quest names from
+	-- Cache().Quests.Active + QuestProgress (no turn-in call); other
+	-- Console adds last 3 LogService errors/warnings, links/tokens
+	-- redacted; other Send switches stay not wired: no proven path yet.
+	local AtlasWebhookFailStreak = 0
+	local function AtlasWebhookSend(IsTest, IsDisconnect)
+		if IsTest and getgenv().AtlasWebhookTestBusy then
+			AtlasDeadNotify("Test already sending - wait a moment.")
+			return false
+		end
+		if IsTest then getgenv().AtlasWebhookTestBusy = true end
+		const Ok, Sent = pcall(function()
+			const State = a.h().State
+			if not IsTest and State.webhook ~= true then return false end
+			if IsDisconnect and State.webhook_disconnect ~= true then return false end
+			const RawUrl = State.webhook_url
+			const Url = if type(RawUrl) == "string"
+				then string.match(RawUrl, "^%s*([Hh][Tt][Tt][Pp][Ss]://%S+)%s*$") else nil
+			if not Url then
+				if IsTest then AtlasDeadNotify("Paste a full https Webhook URL first - no test was sent.") end
+				return false
+			end
+			if IsTest and os.clock() - (getgenv().AtlasWebhookTestAt or -1000) < 30 then
+				AtlasDeadNotify("Wait 30 seconds between tests - no test was sent.")
+				return false
+			end
+			const StatsOk, Stats = pcall(function() return a.a().LocalPlayer.CoreStats end)
+			local function Stat(Name)
+				if not StatsOk or not Stats then return nil end
+				const StatOk, Value = pcall(function() return Stats[Name].Value end)
+				return if StatOk then Value else nil
+			end
+			const FmtOk, Fmt = pcall(function() return a.bM().FormatNum end)
+			local function Num(V)
+				if type(V) ~= "number" or V ~= V or V == math.huge or V == -math.huge then return "?" end
+				if FmtOk and type(Fmt) == "function" then
+					const NumOk, Text = pcall(Fmt, V)
+					if NumOk and type(Text) == "string" then return Text end
+				end
+				return tostring(math.floor(V))
+			end
+			local Content = `{if IsTest then "Webhook Test" elseif IsDisconnect then "Atlas BSS - Disconnected" else "Atlas BSS"} - Honey: {Num(Stat("Honey"))} | Pollen: {Num(Stat("Pollen"))} / {Num(Stat("Capacity"))}`
+			if State.webhook_items == true then
+				pcall(function()
+					const Cache = a.d().Cache()
+					if type(Cache) ~= "table" or type(Cache.Eggs) ~= "table" then return end
+					const Items = {}
+					for Key, Value in Cache.Eggs do
+						if type(Key) == "string" and type(Value) == "number" and Value >= 1 and Value < math.huge then
+							const Lower = string.lower(Key)
+							if not (string.find(Lower, "drive", 1, true) or string.find(Lower, "cog", 1, true) or string.find(Lower, "planter", 1, true)) then
+								table.insert(Items, { Key, math.floor(Value) })
+							end
+						end
+					end
+					table.sort(Items, function(X, Y)
+						if X[2] ~= Y[2] then return X[2] > Y[2] end
+						return X[1] < Y[1]
+					end)
+					const Parts = {}
+					for I = 1, math.min(#Items, 15) do
+						table.insert(Parts, `{string.sub(Items[I][1], 1, 48)} x{Num(Items[I][2])}`)
+					end
+					if #Parts > 0 then
+						local Section = " | Items: " .. table.concat(Parts, ", ")
+						while #Parts > 1 and #Content + #Section > 800 do
+							table.remove(Parts)
+							Section = " | Items: " .. table.concat(Parts, ", ")
+						end
+						Content ..= Section
+					end
+				end)
+			end
+			if State.webhook_drives == true then
+				pcall(function()
+					const Cache = a.d().Cache()
+					if type(Cache) ~= "table" or type(Cache.Eggs) ~= "table" then return end
+					const Drives = {}
+					for Key, Value in Cache.Eggs do
+						if type(Key) == "string" and type(Value) == "number" and Value >= 1 and Value < math.huge then
+							const Lower = string.lower(Key)
+							if string.find(Lower, "drive", 1, true) or string.find(Lower, "cog", 1, true) then
+								table.insert(Drives, { Key, math.floor(Value) })
+							end
+						end
+					end
+					table.sort(Drives, function(X, Y)
+						if X[2] ~= Y[2] then return X[2] > Y[2] end
+						return X[1] < Y[1]
+					end)
+					const Parts = {}
+					for I = 1, math.min(#Drives, 10) do
+						table.insert(Parts, `{string.sub(Drives[I][1], 1, 48)} x{Num(Drives[I][2])}`)
+					end
+					if #Parts > 0 then
+						local Section = " | Drives: " .. table.concat(Parts, ", ")
+						while #Parts > 1 and #Content + #Section > 1200 do
+							table.remove(Parts)
+							Section = " | Drives: " .. table.concat(Parts, ", ")
+						end
+						Content ..= Section
+					end
+				end)
+			end
+			if State.webhook_planters == true then
+				pcall(function()
+					const Cache = a.d().Cache()
+					if type(Cache) ~= "table" or type(Cache.Eggs) ~= "table" then return end
+					const Planters = {}
+					for Key, Value in Cache.Eggs do
+						if type(Key) == "string" and type(Value) == "number" and Value >= 1 and Value < math.huge then
+							if string.find(string.lower(Key), "planter", 1, true) then
+								table.insert(Planters, { Key, math.floor(Value) })
+							end
+						end
+					end
+					table.sort(Planters, function(X, Y)
+						if X[2] ~= Y[2] then return X[2] > Y[2] end
+						return X[1] < Y[1]
+					end)
+					const Parts = {}
+					for I = 1, math.min(#Planters, 15) do
+						table.insert(Parts, `{string.sub(Planters[I][1], 1, 48)} x{Num(Planters[I][2])}`)
+					end
+					if #Parts > 0 then
+						local Section = " | Planters: " .. table.concat(Parts, ", ")
+						while #Parts > 1 and #Content + #Section > 1600 do
+							table.remove(Parts)
+							Section = " | Planters: " .. table.concat(Parts, ", ")
+						end
+						Content ..= Section
+					end
+				end)
+			end
+			if State.webhook_quest_done == true then
+				pcall(function()
+					local Section = " | Quest Done: unknown"
+					pcall(function()
+						const Data = a.d()
+						const Cache = Data.Cache()
+						const Active = if type(Cache) == "table" and type(Cache.Quests) == "table" then Cache.Quests.Active else nil
+						if type(Active) ~= "table" or type(Data.QuestData) ~= "table" or type(Data.QuestProgress) ~= "function" then return end
+						const Ready, SeenNames = {}, {}
+						local Seen, Unknown = 0, 0
+						for _, Entry in Active do
+							Seen += 1
+							if Seen > 60 then Unknown += 1 break end
+							if type(Entry) ~= "table" or type(Entry.Name) ~= "string" then Unknown += 1 continue end
+							const Quest = Data.QuestData[Entry.Name]
+							if type(Quest) ~= "table" then Unknown += 1 continue end
+							local Tasks, Progress = Quest.Tasks, nil
+							pcall(function() Progress = Data.QuestProgress(Tasks, Cache, Entry.StartValues, Quest.Name) end)
+							if type(Tasks) == "function" then
+								pcall(function() Tasks = a.c()(Tasks, a.a().ReplicatedStorage.Quests, Cache) end)
+							end
+							if type(Tasks) ~= "table" or type(Progress) ~= "table" then Unknown += 1 continue end
+							local Total, Done = 0, 0
+							for Index, Task in Tasks do
+								if type(Task) == "table" then
+									Total += 1
+									const Row = Progress[Index]
+									if type(Row) == "table" and type(Row[1]) == "number" and Row[1] >= 1 and Row[1] < math.huge then Done += 1 end
+								end
+							end
+							if Total == 0 then
+								Unknown += 1
+							elseif Done == Total then
+								local Title = Quest.DisplayName
+								if type(Title) == "function" then
+									pcall(function() Title = a.c()(Title, a.a().ReplicatedStorage.Gui.QuestMenu.QuestMenuData, Cache) end)
+								end
+								const Name = string.sub(if type(Title) == "string" and Title ~= "" then Title
+									elseif type(Quest.Name) == "string" and Quest.Name ~= "" then Quest.Name else Entry.Name, 1, 48)
+								if not SeenNames[Name] then SeenNames[Name] = true table.insert(Ready, Name) end
+							end
+						end
+						table.sort(Ready)
+						if #Ready == 0 then
+							Section = if Unknown > 0 then " | Quest Done: unknown" else " | Quest Done: none ready"
+						else
+							const Parts = {}
+							for I = 1, math.min(#Ready, 10) do table.insert(Parts, Ready[I]) end
+							local function Build()
+								return " | Quest Done: " .. table.concat(Parts, ", ")
+									.. (if #Ready > #Parts then ` (+{#Ready - #Parts} more)` else "")
+									.. (if Unknown > 0 then " (some unknown)" else "")
+							end
+							Section = Build()
+							while #Parts > 1 and #Content + #Section > 1750 do
+								table.remove(Parts)
+								Section = Build()
+							end
+						end
+					end)
+					Content = string.sub(Content .. Section, 1, 1750)
+				end)
+			end
+			if State.webhook_balloon == true then
+				pcall(function()
+					local Hive = nil
+					pcall(function()
+						const Cache = a.d().Cache()
+						if type(Cache) == "table" then Hive = Cache.HiveBalloon ~= nil and Cache.HiveBalloon ~= false end
+					end)
+					local Bless = "blessing not seen"
+					pcall(function()
+						const Start, Combo = a.d().GetBuffInfo("Balloon Blessing")
+						if type(Start) == "number" then
+							const Left = math.ceil((3600 - (workspace:GetServerTimeNow() - Start)) / 60)
+							if Left > 0 then
+								Bless = `blessing ~{math.min(Left, 60)}m left{if type(Combo) == "number" and Combo >= 1 and Combo < math.huge then ` x{math.floor(Combo)}` else ""}`
+							end
+						end
+					end)
+					Content = string.sub(Content .. ` | Balloon: {if Hive == true then "hive balloon seen" elseif Hive == false then "no hive balloon seen" else "hive balloon unknown"}, {Bless}`, 1, 1900)
+				end)
+			end
+			if State.webhook_console == true then
+				pcall(function()
+					local Section = " | Console: unknown"
+					pcall(function()
+						const History = game:GetService("LogService"):GetLogHistory()
+						if type(History) ~= "table" then return end
+						const Lines = {}
+						for I = #History, 1, -1 do
+							if #Lines >= 3 then break end
+							const Entry = History[I]
+							if type(Entry) == "table" and type(Entry.message) == "string"
+								and (Entry.messageType == Enum.MessageType.MessageError
+									or Entry.messageType == Enum.MessageType.MessageWarning) then
+								local Text = string.gsub(Entry.message, "%s+", " ")
+								Text = string.gsub(Text, "[Hh][Tt][Tt][Pp][Ss]?://%S+", "[link]")
+								Text = string.gsub(Text, "<[@#][!&]?%d+>", "[ping]")
+								Text = string.gsub(Text, "@everyone", "[ping]")
+								Text = string.gsub(Text, "@here", "[ping]")
+								Text = string.gsub(Text, "[%w%-%_%.%/%+%=]+", function(Word) return if #Word >= 24 then "[hidden]" else Word end)
+								Text = string.gsub(Text, "%d+", function(Word) return if #Word >= 12 then "[hidden]" else Word end)
+								table.insert(Lines, 1, (if Entry.messageType == Enum.MessageType.MessageError then "err: " else "warn: ") .. string.sub(Text, 1, 100))
+							end
+						end
+						Section = if #Lines > 0 then " | Console: " .. table.concat(Lines, " ; ") else " | Console: no errors/warnings"
+					end)
+					if #Content < 1860 then
+						Content = string.sub(Content .. Section, 1, 1900)
+					end
+				end)
+			end
+			local PingId = nil
+			if IsDisconnect and type(State.webhook_disconnect_id) == "string" then
+				const Trimmed = string.match(State.webhook_disconnect_id, "^%s*(%d+)%s*$")
+				if Trimmed and #Trimmed >= 5 and #Trimmed <= 25 then PingId = Trimmed end
+			end
+			if PingId then Content = string.sub(`<@{PingId}> ` .. Content, 1, 1900) end
+			const Http = game:GetService("HttpService")
+			const Body = Http:JSONEncode({
+				username = "Atlas BSS",
+				content = Content,
+				allowed_mentions = if PingId then { users = { PingId } } else { parse = {} },
+			})
+			if IsTest then getgenv().AtlasWebhookTestAt = os.clock() end
+			const _, Status = a.X().Req({
+				Method = "POST",
+				Url = Url,
+				Headers = { ["Content-Type"] = "application/json" },
+				Body = Body,
+			}, "Failed to send webhook:", true)
+			const DidSend = Status == 200 or Status == 204
+			AtlasWebhookFailStreak = if DidSend then 0 else math.min(AtlasWebhookFailStreak + 1, 3)
+			if IsTest then
+				AtlasDeadNotify(if DidSend then "Test sent. Check your Discord channel." else "Test failed - check the Webhook URL.")
+			end
+			return DidSend
+		end)
+		if IsTest then getgenv().AtlasWebhookTestBusy = false end
+		if not Ok then
+			AtlasWebhookFailStreak = math.min(AtlasWebhookFailStreak + 1, 3)
+			if IsTest then AtlasDeadNotify("Test failed - check the Webhook URL.") end
+			return false
+		end
+		return Sent == true
+	end
+	getgenv().AtlasWebhookLoop = (getgenv().AtlasWebhookLoop or 0) + 1
+	const AtlasWebhookLoopId = getgenv().AtlasWebhookLoop
+	task.spawn(function()
+		local Last = os.clock()
+		while getgenv().AtlasWebhookLoop == AtlasWebhookLoopId and a.f().Active do
+			task.wait(15)
+			if getgenv().AtlasWebhookLoop ~= AtlasWebhookLoopId or not a.f().Active then break end
+			const State = a.h().State
+			local Minutes = tonumber(State.webhook_interval)
+			if not Minutes or Minutes ~= Minutes then Minutes = 5 end
+			Minutes = math.clamp(Minutes, 1, 60)
+			-- Failed sends back off (x2/x4/x8, capped 4h) instead of
+			-- retrying a bad/rate-limited URL every interval.
+			const WaitSeconds = math.min(Minutes * 60 * (2 ^ AtlasWebhookFailStreak), 14400)
+			if State.webhook == true and os.clock() - Last >= WaitSeconds then
+				Last = os.clock()
+				pcall(AtlasWebhookSend, false)
+			end
+		end
+	end)
+	getgenv().AtlasWebhookDisconnectSent = nil
+	pcall(function()
+		const Gui = game:GetService("GuiService")
+		Gui.ErrorMessageChanged:Connect(function()
+			pcall(function()
+				if getgenv().AtlasWebhookDisconnectSent then return end
+				const MsgOk, Msg = pcall(function() return Gui:GetErrorMessage() end)
+				if not MsgOk or type(Msg) ~= "string" or Msg == "" then return end
+				const State = a.h().State
+				if State.webhook ~= true or State.webhook_disconnect ~= true then return end
+				getgenv().AtlasWebhookDisconnectSent = true
+				task.spawn(function() pcall(AtlasWebhookSend, false, true) end)
+			end)
+		end)
+	end)
 	for Id, Text in pairs({
 		hive_combo_enabled = "Auto Hive Combo is not wired yet. Pick a combo and tap Select Bees To Switch.",
 		hive_combo_rj = "Royal Jelly Selected Spots is not wired yet. Atlas will not spend jellies.",
 		anomaly_shards_all = "Use All Rune Shards is not wired yet. Atlas never auto-spends shards.",
 		anomaly_shard_max = "Max Rune Shards is not wired yet. Atlas never auto-spends shards.",
 		anomaly_collect_loot = "Collect Loot After is not wired yet. Loot stays manual for now.",
-		quest_bear_priority = "Prioritise Bears is not wired yet. Use My Quest Order below instead.",
 		quest_allowed_planters = "Allowed Planters is not wired yet. Planter quests use the old behavior.",
 		quest_feed_bees = "Feed Bees is not wired yet. Atlas will not feed bees from this switch.",
 		quest_treats = "Purchase Treats is not wired yet. Atlas will not buy treats.",
@@ -8762,29 +9125,21 @@ af("changelogs_open", function()
 		amulet_cog = "Auto Cog Amulet is not wired yet. Keep or replace your amulet yourself.",
 		amulet_cog_old = "Auto Keep Old (Cog) is not wired yet. It does nothing yet.",
 		condenser = "Auto Nectar Condenser is not wired yet. Condense yourself - Atlas condenses nothing.",
-		webhook = "Enable Webhook is not wired yet in this build. Atlas sends no main webhook.",
-		webhook_balloon = "Send Balloon Pollen is not wired yet. Atlas sends nothing.",
 		webhook_nectars = "Send Nectars is not wired yet. Atlas sends nothing.",
-		webhook_planters = "Send Planters is not wired yet. Atlas sends nothing.",
-		webhook_items = "Send Items is not wired yet. Atlas sends nothing.",
-		webhook_console = "Send Console is not wired yet. Atlas sends nothing.",
-		webhook_quest_done = "Send Quest Done is not wired yet. Atlas sends nothing.",
 		webhook_stickers = "Send Stickers is not wired yet. Atlas sends nothing.",
 		webhook_beequips = "Send Beequips is not wired yet. Atlas sends nothing.",
-		webhook_drives = "Send Digital Bee Drives is not wired yet. Atlas sends nothing.",
 		webhook_dappershop = "Send Dapper Bear Shop is not wired yet. Atlas sends nothing.",
-		webhook_disconnect = "Send Disconnect is not wired yet. Atlas sends nothing.",
 		dashboard = "Enable Dashboard is not wired yet in this build.",
 		anonymous = "Anonymous Mode is not wired yet. Names still show - it hides nothing yet.",
 		auto_rejoin = "Auto Rejoin is not wired yet. Atlas will not rejoin for you.",
 		window_background = "Window Background is not wired yet. Typing there changes nothing yet.",
 		window_scale = "Window Scale is not wired yet. Typing there changes nothing yet.",
-		ladybug = "Auto Kill Ladybug is not wired yet. Fight it yourself - Atlas only avoids mobs here.",
-		beetle = "Auto Kill Rhino Beetle is not wired yet. Fight it yourself - Atlas only avoids mobs here.",
-		spider = "Auto Kill Spider is not wired yet. Fight it yourself - Atlas only avoids mobs here.",
-		mantis = "Auto Kill Mantis is not wired yet. Fight it yourself - Atlas only avoids mobs here.",
-		scorpion = "Auto Kill Scorpion is not wired yet. Fight it yourself - Atlas only avoids mobs here.",
-		werewolf = "Auto Kill Werewolf is not wired yet. Fight it yourself - Atlas only avoids mobs here.",
+		ladybug = "Auto Kill Ladybug is not wired yet. Fight it yourself - Auto Avoid Mobs only interrupts farming here.",
+		beetle = "Auto Kill Rhino Beetle is not wired yet. Fight it yourself - Auto Avoid Mobs only interrupts farming here.",
+		spider = "Auto Kill Spider is not wired yet. Fight it yourself - Auto Avoid Mobs only interrupts farming here.",
+		mantis = "Auto Kill Mantis is not wired yet. Fight it yourself - Auto Avoid Mobs only interrupts farming here.",
+		scorpion = "Auto Kill Scorpion is not wired yet. Fight it yourself - Auto Avoid Mobs only interrupts farming here.",
+		werewolf = "Auto Kill Werewolf is not wired yet. Fight it yourself - Auto Avoid Mobs only interrupts farming here.",
 		windshrine = "Auto Wind Shrine is not wired yet. Donate yourself - Atlas donates nothing.",
 		winds_farm = "Farm Winds is not wired yet. Donate yourself for field winds - Atlas donates nothing.",
 		winds_fields_bl = "Allowed Fields (Winds) is not wired yet. It changes nothing yet.",
@@ -8810,12 +9165,12 @@ af("changelogs_open", function()
 		vials_min = "Min Amount To Donate is not wired yet. Atlas donates no Cloud Vials.",
 		crab = "Auto Kill Coconut Crab is not wired yet. Fight it yourself - Atlas will not start this fight.",
 		crab_oil = "Auto Oil is not wired yet. Atlas uses no Oil here - use it yourself if you want it.",
-		mondo = "Auto Kill Mondo Chick is not wired yet. Atlas only keeps its distance - fight it yourself.",
+		mondo = "Auto Kill Mondo Chick is not wired yet. Atlas only keeps its distance while farming (Stingers/Star Saw still work if whitelisted) - fight it yourself.",
 		mondo_loot = "Collect Mondo Chick Loot is not wired yet. Loot stays manual for now.",
 		mondo_time = "Time To Kill Mondo Chick At is not wired yet. It does nothing yet.",
 		mondo_prep = "Prepare To Kill Mondo Chick is not wired yet. Atlas will not move or prep for Mondo.",
 		mondo_prep_time = "Time Before Spawning (Mondo) is not wired yet. It does nothing yet.",
-		snail = "Train Stump Snail is not wired yet. Atlas only keeps its distance in Stump Field.",
+		snail = "Train Stump Snail is not wired yet. Atlas only keeps its distance while farming in Stump Field (Stingers/Star Saw still work if whitelisted).",
 		amulet_snail = "Auto Shell Amulet is not wired yet. Keep or replace your amulet yourself.",
 		amulet_snail_old = "Auto Keep Old (Shell) is not wired yet. It does nothing yet.",
 		ant = "Auto Ant Challenge is not wired yet. Atlas will not start it or buy a pass - run it yourself.",
@@ -8839,7 +9194,6 @@ af("changelogs_open", function()
 		boosters_min = "Minimum Field Boost To Farm is not wired yet. It changes nothing yet.",
 		boosters_dice_time = "Min Time Left To Roll Dice is not wired yet. Atlas rolls no dice.",
 		condenser_nectars = "Nectars (Condenser) is not wired yet. Condense yourself - Atlas condenses nothing.",
-		webhook_interval = "Webhook Interval is not wired yet. Atlas sends no main webhook.",
 		puffs_high_lvl_priority = "High Level Priority (Puffs) is not wired yet. Atlas routes to no puffs yet.",
 		puffs_maintain = "Maintain 100x Blessing is not wired yet. Pop Rare+ puffs yourself to keep the blessing up.",
 		puffs_min_lvl = "Minimum Level (Puffs) is not wired yet. It changes nothing yet.",
@@ -8935,7 +9289,7 @@ af("changelogs_open", function()
 		end
 	end
 	af("quest_bear_priority_open", function()
-		AtlasDeadNotify("Bear priority list is not wired yet. Turn on Use My Quest Order and type bears in order, like: Spirit Bear, Black Bear")
+		AtlasDeadNotify("Prioritise Bears puts bear field quests first. For an exact order, turn on Use My Quest Order and type bears in order, like: Spirit Bear, Black Bear")
 	end)
 	af("bqs_buy_open", function()
 		AtlasDeadNotify("Beequips To Buy is not wired yet. Pick and buy in Dapper Bear's shop yourself.")
@@ -8961,10 +9315,49 @@ af("changelogs_open", function()
 		end
 	end)
 	af("webhook_test", function()
-		AtlasDeadNotify("Send Test is not wired yet. No test message was sent.")
+		task.spawn(function() pcall(AtlasWebhookSend, true) end)
 	end)
 	af("webhook_graph_test", function()
-		AtlasDeadNotify("Send Test (Graph) is not wired yet. Turn Graph Enabled on and paste a URL - graphs send on their own, no test was sent.")
+		-- Explicit tap sends ONE text test to the graph URL (same rule
+		-- as the main Send Test: works with Enabled off, full https
+		-- only, 30s between tests, busy guard, quiet Req, no pings).
+		if getgenv().AtlasWebhookGraphTestBusy then
+			AtlasDeadNotify("Graph test already sending - wait a moment.")
+			return
+		end
+		getgenv().AtlasWebhookGraphTestBusy = true
+		task.spawn(function()
+			const Ok = pcall(function()
+				const State = a.h().State
+				const Url = if type(State.webhook_graph_url) == "string"
+					then string.match(State.webhook_graph_url, "^%s*([Hh][Tt][Tt][Pp][Ss]://%S+)%s*$") else nil
+				if not Url then
+					AtlasDeadNotify("Paste a full https Graph URL first - no test was sent.")
+					return
+				end
+				if os.clock() - (getgenv().AtlasWebhookGraphTestAt or -1000) < 30 then
+					AtlasDeadNotify("Wait 30 seconds between graph tests - no test was sent.")
+					return
+				end
+				const Body = game:GetService("HttpService"):JSONEncode({
+					username = "Atlas BSS",
+					content = "Atlas BSS - Graph Test. Graphs send here when Graph Enabled is on.",
+					allowed_mentions = { parse = {} },
+				})
+				getgenv().AtlasWebhookGraphTestAt = os.clock()
+				const _, Status = a.X().Req({
+					Method = "POST",
+					Url = Url,
+					Headers = { ["Content-Type"] = "application/json" },
+					Body = Body,
+				}, "Failed to send graph test:", true)
+				AtlasDeadNotify(if Status == 200 or Status == 204
+					then "Graph test sent. Check your Discord channel."
+					else "Graph test failed - check the Graph URL.")
+			end)
+			if not Ok then AtlasDeadNotify("Graph test failed - check the Graph URL.") end
+			getgenv().AtlasWebhookGraphTestBusy = false
+		end)
 	end)
 	af("dashboard_copy", function()
 		AtlasDeadNotify("Copy Link is not wired yet. Nothing was copied.")
@@ -9515,7 +9908,7 @@ ab.Switch("Auto Star Saw", "starsaw", false),
 			"Stick Bug",
 			"Stump Snail",
 		}, nil, { Multiple = true, Indent = true, ShowIf = { Id = "starsaw" } }),
-		ab.Label("Auto Star Saw spends Stingers: only Mondo Chick + Stump Snail whitelist picks are wired. Other whitelist picks do nothing yet."),
+		ab.Label("Auto Stingers + Auto Star Saw spend Stingers: only Mondo Chick + Stump Snail whitelist picks are wired. Other picks do nothing yet."),
 		ab.Label("Star Saw needs the SSA passive + 3 Stingers used (3rd refunded, guide). Keep Auto Star Saw off to save Stingers."),
 		ab.Label("Star Saw: tap Check Stars in Farming.", "stars_saw"),
 		ab.Label("", "stars_saw2"),
@@ -9552,7 +9945,7 @@ ab.Folder("Bosses", {
 	}),
 
 ab.Folder("Monsters", {
-		ab.Label("Auto Kill Ladybug / Rhino / Spider / Mantis / Scorpion / Werewolf are not wired yet - fight them yourself. Auto Avoid Mobs and Auto Kill Aphid do work."),
+		ab.Label("Auto Kill Ladybug / Rhino / Spider / Mantis / Scorpion / Werewolf are not wired yet - fight them yourself. Auto Avoid Mobs only interrupts farming when one targets you. Auto Kill Aphid only keeps distance in its field - your bees do the fighting."),
 		ab.Label("Respawns: Ladybug/Rhino 5m, Mantis/Scorpion 20m, Spider 30m, Werewolf 1h (Cactus/Pumpkin/Pine Tree)."),
 		ab.Switch("Auto Avoid Mobs", "avoid_mobs", true),
 		ab.Switch("Auto Kill Aphid", "aphid", true),
@@ -9565,7 +9958,7 @@ ab.Folder("Monsters", {
 	}),
 
 ab.Folder("Vicious Bee", {
-		ab.Label("Auto kill is not wired yet - Atlas only keeps its distance and loots the thorn. Daily/gifted/level picks do nothing yet."),
+		ab.Label("Auto kill is not wired yet - while farming, Atlas always keeps its distance and loots the thorn. Daily/gifted/level picks do nothing yet."),
 		ab.Label("Rogue Vicious drops Stingers (250 for the bee). First kill each day gives bonus Stingers."),
 		ab.Switch("Auto Kill Vicious Bee", "vicious", false),
 		ab.Switch("Daily Reward Only", "vicious_daily", false, { Indent = true }),
@@ -9594,7 +9987,7 @@ ab.Folder("Coconut Crab", {
 	}),
 
 ab.Folder("Mondo Chick", {
-		ab.Label("Auto kill is not wired yet - Atlas only keeps its distance (Stingers/Star Saw still work if whitelisted)."),
+		ab.Label("Auto kill is not wired yet - Atlas only keeps its distance while farming (Stingers/Star Saw still work if whitelisted)."),
 		ab.Label("Spawns on the hour in Mountain Top, leaves after 15 min. Faster kill = better blessing. Bees lvl 8+ hit best."),
 		ab.Label("Collect Loot / Kill Time / Prepare picks do nothing yet - loot and prep stay manual."),
 		ab.Switch("Auto Kill Mondo Chick", "mondo", false),
@@ -9605,7 +9998,7 @@ ab.Folder("Mondo Chick", {
 	}),
 
 ab.Folder("Stump Snail", {
-		ab.Label("Train Stump Snail + Auto Shell Amulet are not wired yet - Atlas only keeps its distance in Stump Field. Shell Amulet always drops; better tiers need more defeats."),
+		ab.Label("Train Stump Snail + Auto Shell Amulet are not wired yet - Atlas only keeps its distance while farming in Stump Field (Stingers/Star Saw still work if whitelisted). Shell Amulet always drops; better tiers need more defeats."),
 		ab.Switch("Train Stump Snail", "snail", false),
 		ab.Switch("Auto Shell Amulet", "amulet_snail", false),
 		ab.Switch("Auto Keep Old", "amulet_snail_old", false),
@@ -9726,7 +10119,7 @@ ab.Switch("Plant Planters", "quest_planters", false),
 			"The Planter Of Plenty",
 		}, nil, { Planter = true, Multiple = true, Width = 250 }),
 
-ab.Switch("Prioritise Bears (Not Wired Yet)", "quest_bear_priority", false),
+ab.Switch("Prioritise Bears", "quest_bear_priority", false),
 		ab.Button("Configure Bear Priority", "quest_bear_priority_open"),
 		ab.Switch("Use My Quest Order (Beta)", "quest_priority_order", false),
 		ab.TextBox("Quest Order (Comma Separated)", "quest_priority_order_list", nil, { ShowIf = { Id = "quest_priority_order" } }),
@@ -10473,7 +10866,7 @@ const ab = a.ar()
 
 return ab.Tab("Webhook", "rbxassetid://10723426722", {
 	ab.Folder("Webhook", {
-		ab.Label"Not wired yet in this build - main webhook sends nothing.",
+		ab.Label"Sends Honey + Pollen/Capacity every interval, only if on + https URL pasted.",
 		ab.Label"Webhook URL is a secret. Never share it or screenshot it.",
 		ab.Switch("Enable Webhook", "webhook", false),
 		ab.TextBox("Webhook URL", "webhook_url", ""),
@@ -10482,8 +10875,8 @@ return ab.Tab("Webhook", "rbxassetid://10723426722", {
 	}, { Enabled = true }),
 
 ab.Folder("Webhook Settings", {
-		ab.Label"These Send switches are not wired yet - they send nothing.",
-		ab.Switch("Send Balloon Pollen", "webhook_balloon", true),
+		ab.Label"Send Items/Drives/Planters add counts, Balloon/Quest Done/Console/Disconnect add status. Others not wired yet.",
+		ab.Switch("Send Balloon Status", "webhook_balloon", true),
 		ab.Switch("Send Nectars", "webhook_nectars", true),
 		ab.Switch("Send Planters", "webhook_planters", true),
 		ab.Switch("Send Items", "webhook_items", true),
@@ -10498,8 +10891,8 @@ ab.Folder("Webhook Settings", {
 	}, { Right = true, Enabled_D = true }),
 
 ab.Folder("Graph Settings", {
-		ab.Label"Graph sends only if Enabled is on and a URL is pasted.",
-		ab.Label"Off or empty URL = Atlas sends no graph.",
+		ab.Label"Graphs send on their own only if Enabled is on and a https URL is pasted.",
+		ab.Label"Off = no graphs on their own. Send Test (Graph) sends one test tap only.",
 		ab.Switch("Enabled", "webhook_graph", false),
 		ab.TextBox("Webhook URL", "webhook_graph_url", ""),
 		ab.Button("Send Test (Graph)", "webhook_graph_test"),
@@ -10658,7 +11051,7 @@ a.aU(),
 (function() const ab = a.ar() return ab.Tab("Anomalies", "rbxassetid://10734975692", {
 	ab.Folder("Anomalies", {
 		ab.Switch("Auto Anomalies", "anomalies_enabled", false),
-		ab.Label("Beta: Atlas checks your rune.", "anomaly_beta"),
+		ab.Label("Beta: checks rune, walks you to it.", "anomaly_beta"),
 		ab.Label("Start/shard/loot: Not Wired Yet."),
 		ab.Label("Check Rune Now = proof scan only."),
 		ab.Label("No rune? Random runes spawn hourly,"),
@@ -48073,6 +48466,9 @@ const function g(h, i)
 
 if h == "StumpSnail" then
 		ah.avoidsnail = if i then true else nil
+		if i and ae.FieldName == "Stump Field" and ae.Task2 and not af.Avoid then
+			af.Cancelled2 = true
+		end
 	end
 end
 
@@ -48086,9 +48482,7 @@ const j = i.Name
 		ad.Mondo = i
 		ah.avoidmondo = true
 
-if ae.Task1 and ah.mondo then
-			af.Cancelled = true
-		elseif ae.Task2 then
+if ae.FieldName == "Mountain Top Field" and ae.Task2 and not af.Avoid then
 			af.Cancelled2 = true
 		end
 
@@ -48102,10 +48496,14 @@ const k = d[j]
 			return
 		end
 
-if l.Value == ai then
-			c[i] = k
-			g(k, i)
+c[i] = k
+		local function AtlasTarget()
+			if ad[k] == i or l.Value == ai then
+				g(k, if l.Value == ai then i else nil)
+			end
 		end
+		AtlasTarget()
+		c[l] = l:GetPropertyChangedSignal"Value":Connect(AtlasTarget)
 
 return
 	end
@@ -48120,9 +48518,6 @@ const m = string.find(j, "Vicious", 1, true) ~= nil
 	const n = not m and string.find(j, "Aphid", 1, true) ~= nil
 
 if m or n then
-		if n and not ac.aphid then
-			return
-		end
 
 const o = i:WaitForChild("HumanoidRootPart", 2)
 		if not o or not o:IsA"BasePart"or not i.Parent or not ae.Active then
@@ -48145,9 +48540,15 @@ if m then
 
 ah.vicious = ac.vicious
 			ah.avoidvicious = true
+			if p == ae.FieldName and ae.Task2 and not af.Avoid then
+				af.Cancelled2 = true
+			end
 		else
 			ad.Aphid[i] = { Field = p, Root = o }
 			ah.avoidaphid = true
+			if ac.aphid == true and p == ae.FieldName and ae.Task2 and not af.Avoid then
+				af.Cancelled2 = true
+			end
 		end
 	else
 		b[i] = true
@@ -48158,7 +48559,7 @@ if o and o.Name == "antchallenge" then
 		end
 
 if
-			ac.avoid_mobs
+			ac.avoid_mobs == true
 			and (
 				string.find(j, "Ladybug", 1, true)
 				or string.find(j, "Rhino", 1, true)
@@ -48172,8 +48573,8 @@ if
 			if p and p:IsA"ObjectValue"and i.Parent and ae.Active then
 				const q = p.Value
 
-if q and q.Name == ai.Name then
-					ag.Cancel("avoidmobs", true, ae.Task2, "Cancelled2", true)
+if q and q.Name == ai.Name and ae.Task2 and not af.Avoid then
+					af.Cancelled2 = true
 				end
 			end
 		end
@@ -48186,7 +48587,14 @@ const function i(j)
 
 if k then
 		c[j] = nil
-		g(k, nil)
+		const AtlasTarget = j:FindFirstChild"Target"
+		if AtlasTarget and c[AtlasTarget] then
+			pcall(c[AtlasTarget].Disconnect, c[AtlasTarget])
+			c[AtlasTarget] = nil
+		end
+		if ad[k] == j then
+			g(k, nil)
+		end
 	elseif ad.Mondo == j then
 		ad.Mondo = nil
 		ah.avoidmondo = nil
@@ -50099,18 +50507,21 @@ const i= {
 
 const function j(k, l)
 const m = h[k]
-	if m and ad.Bees < m then
+	if m and (type(ad.Bees) ~= "number" or ad.Bees ~= ad.Bees or ad.Bees == math.huge or ad.Bees < m) then
 		return false
 	elseif k == "Coconut Dispenser" and ag.IsMobReady"CoconutCrab"then
 		return false
 	elseif
 		k == "Night Memory Match"
-		and (c.ClockTime < 19 and c.ClockTime > 5 or ad.Humanoid.WalkSpeed > 50)
+		and (type(c.ClockTime) ~= "number" or c.ClockTime ~= c.ClockTime
+			or c.ClockTime < 19 and c.ClockTime > 5
+			or type(ad.Humanoid.WalkSpeed) ~= "number" or ad.Humanoid.WalkSpeed ~= ad.Humanoid.WalkSpeed
+			or ad.Humanoid.WalkSpeed > 50)
 	then
 		return false
 	elseif
 		(k == "Mythic Meteor Shower" or k == "Free Royal Jelly Dispenser" or k == "Gummy Beacon")
-		and not af.cannon
+		and af.cannon ~= true
 	then
 		return false
 	end
@@ -50121,7 +50532,7 @@ if k == "Strawberry Dispenser" or k == "Honeyday Candles" then
 	elseif k == "Blueberry Dispenser" then
 		n = "Blue HQ"
 	end
-	if n and not ag.IsGateOpen(n, l) then
+	if n and ag.IsGateOpen(n, l) ~= true then
 		return false
 	end
 
@@ -50132,10 +50543,10 @@ const function k(l)
 -- Cheapest picked egg first: printer_eggs is a set, so plain iteration
 -- could spend a Gifted Mythic Egg before a Basic Egg.
 for _, m in ipairs({ "Basic Egg", "Silver Egg", "Gold Egg", "Diamond Egg", "Mythic Egg", "Star Egg", "Gifted Silver Egg", "Gifted Gold Egg", "Gifted Diamond Egg", "Gifted Mythic Egg" }) do
-		if af.printer_eggs and af.printer_eggs[m] then
+		if type(af.printer_eggs) == "table" and af.printer_eggs[m] == true then
 			const n = m:gsub(" Egg", ""):gsub(" ", "")
-			const o = (l.Eggs and l.Eggs[n]) or 0
-			if o > 0 then
+			const o = if type(l) == "table" and type(l.Eggs) == "table" then l.Eggs[n] else nil
+			if type(o) == "number" and o > 0 and o < math.huge then
 				return m
 			end
 		end
@@ -50144,69 +50555,88 @@ for _, m in ipairs({ "Basic Egg", "Silver Egg", "Gold Egg", "Diamond Egg", "Myth
 end
 
 const function l(m, n, o)
-if not j(m, o) or m == "Glue Dispenser" and (o.Eggs.Gumdrops or 0) <= 0 then
+-- Unknown/invalid cooldown data never activates: only a finite
+-- positive Cooldown/PlaytimeCooldown read fresh each scan, finite
+-- last-use/playtime reads, and a non-empty ButtonText with a known
+-- non-Red colour can return 0. Missing last-use = never used, so
+-- the button decides; a missing cooldown child waits 300.
+if type(o) ~= "table" or not j(m, o) then
 		return 30
+	end
+	if m == "Glue Dispenser" then
+		const AtlasGum = if type(o.Eggs) == "table" then o.Eggs.Gumdrops else nil
+		if type(AtlasGum) ~= "number" or AtlasGum ~= AtlasGum or AtlasGum <= 0 or AtlasGum == math.huge then
+			return 30
+		end
 	end
 
 const p = workspace:GetServerTimeNow()
+	if type(p) ~= "number" or p ~= p or p == math.huge or p == -math.huge then
+		return 30
+	end
 	if m == "Sticker Printer" then
-		const q = o.SystemTimes.StickerPrinter
-		if q and p - q < 3600 then
-			return 3600 - (p - q)
+		const q = if type(o.SystemTimes) == "table" then o.SystemTimes.StickerPrinter else nil
+		if q ~= nil then
+			if type(q) ~= "number" or q ~= q or q < 0 or q == math.huge or q > p then
+				return 30
+			end
+			if p - q < 3600 then
+				return 3600 - (p - q)
+			end
 		end
 
 if not k(o) then
 			return 30
 		end
 	else
-		local q = f[m]
-		local r = if not q then g[m] else nil
-
-if not q and not r then
-			const s = n:FindFirstChild"Cooldown"
-const t = if not q then n:FindFirstChild"PlaytimeCooldown"else nil
-
-if s and s:IsA"NumberValue"then
-				const u = s.Value
-				q = u
-				f[m] = u
-			elseif t and t:IsA"NumberValue"then
-				const u = t.Value
-				r = u
-				g[m] = u
-			else
-				return 300
-			end
-		end
-
-if not q and not r then
+		local q, r = nil, nil
+		const AtlasCd = n:FindFirstChild"Cooldown"
+		const AtlasPlay = n:FindFirstChild"PlaytimeCooldown"
+		if AtlasCd and AtlasCd:IsA"NumberValue"then
+			q = AtlasCd.Value
+		elseif AtlasPlay and AtlasPlay:IsA"NumberValue"then
+			r = AtlasPlay.Value
+		else
 			return 300
 		end
 
-const s = o.ToyTimes[m]
-		if q and s and math.floor(p) - s < q then
-			return q - (math.floor(p) - s)
-		end
-
-if r then
-			const t = ag.StatTools.GetTotalPlaytime(o, true)
-			if not t then
+if q ~= nil then
+			if type(q) ~= "number" or q ~= q or q <= 0 or q == math.huge then
+				return 300
+			end
+			const AtlasLast = if type(o.ToyTimes) == "table" then o.ToyTimes[m] else nil
+			if AtlasLast ~= nil then
+				if type(AtlasLast) ~= "number" or AtlasLast ~= AtlasLast or AtlasLast < 0
+					or AtlasLast == math.huge or AtlasLast > math.floor(p) then
+					return 30
+				end
+				if math.floor(p) - AtlasLast < q then
+					return q - (math.floor(p) - AtlasLast)
+				end
+			end
+		else
+			if type(r) ~= "number" or r ~= r or r <= 0 or r == math.huge then
+				return 300
+			end
+			const AtlasTotal = ag.StatTools.GetTotalPlaytime(o, true)
+			if type(AtlasTotal) ~= "number" or AtlasTotal ~= AtlasTotal or AtlasTotal < 0 or AtlasTotal == math.huge then
 				return 30
 			end
-
-const u = o.ToyPlaytimes
-			const v = t - (u and u[m] or 0)
-
-if v < r then
-				return r - v
+			const AtlasLast = if type(o.ToyPlaytimes) == "table" then o.ToyPlaytimes[m] else nil
+			if AtlasLast ~= nil and (type(AtlasLast) ~= "number" or AtlasLast ~= AtlasLast
+				or AtlasLast < 0 or AtlasLast == math.huge or AtlasLast > AtlasTotal) then
+				return 30
+			end
+			const AtlasElapsed = AtlasTotal - (AtlasLast or 0)
+			if AtlasElapsed < r then
+				return r - AtlasElapsed
 			end
 		end
 	end
 
 const q, r = ag.Button("Toys", true, b, n)
-	return if q and r ~= "Red" then 0 else 30
+	return if type(q) == "string" and q ~= "" and type(r) == "string" and r ~= "" and r ~= "Red" then 0 else 30
 end
-
 const function m(n)
 
 const o = if n == "Snow Machine" then "Blue Flower Field"
@@ -50240,12 +50670,19 @@ p.IgnoreField = true
 const q = table.clone(ae)
 	const r = os.clock() + (if o then 35 else 5)
 
-while not ae.Cancelled and ad.Active and af.autofarm and os.clock() < r do
+while not ae.Cancelled and ad.Active and af.autofarm == true and os.clock() < r do
 		aj(p)
 		d:Wait()
 	end
 
 if ae.Cancelled then
+		-- Restore the pre-loot Context even on cancel, or loot-farm
+		-- state leaks into whatever task runs next.
+		table.clear(ae)
+		for s, t in q do
+			ae[s] = t
+		end
+		ae.Cancelled = true
 		return false
 	end
 
@@ -50294,6 +50731,9 @@ s.Status(true, "Doing", p)
 if not ah.Move(q.Position, p, r, true) then
 		return false
 	end
+if ae.Cancelled then
+		return false
+end
 
 const t = ag.Cache()
 	const u = q.Instance
@@ -50318,7 +50758,7 @@ e(function()
 return not ae.Cancelled
 	end
 
-const v = p == "Sprout Summoner" and af.sprouts_enabled
+const v = p == "Sprout Summoner" and af.sprouts_enabled == true
 	const w= {}
 
 if v then
@@ -50409,14 +50849,18 @@ const function AtlasFieldBoostLeft(Field)
 		return nil, nil
 	end
 	const Start, Combo = aj.GetBuffInfo(`{Field} Boost`)
-	if not Start then
+	-- Unknown buff = no guard: only a finite Start with a real age
+	-- inside the 15-min window counts. NaN/future/string Start used
+	-- to defer toys (or error the task); Combo=inf deferred at any
+	-- Wanted. Garbage Combo still counts as the 1 stack we can see.
+	if type(Start) ~= "number" or Start ~= Start or Start == math.huge or Start == -math.huge then
 		return nil, nil
 	end
-	const Left = 900 - (workspace:GetServerTimeNow() - Start)
-	if Left <= 0 then
+	const Age = workspace:GetServerTimeNow() - Start
+	if type(Age) ~= "number" or Age ~= Age or Age < 0 or Age >= 900 then
 		return nil, nil
 	end
-	return Left, if type(Combo) == "number" and Combo > 0 then Combo else 1
+	return 900 - Age, if type(Combo) == "number" and Combo > 0 and Combo < math.huge then Combo else 1
 end
 local d
 
@@ -50473,7 +50917,7 @@ const m = {}
 	const o = if l then i else h
 
 for p, q in o do
-		if not ae.Values[q] then
+		if ae.Values[q] ~= true then
 			continue
 		end
 
@@ -50586,6 +51030,9 @@ return n
 end
 
 ac.Add("toys", function(l, m)
+	if af.toys_enabled ~= true then
+		return true
+	end
 	const n = m == true
 	const o = if n then c else b
 
@@ -50601,15 +51048,18 @@ const p = aj.Cache()
 -- boost window is spent farming. Never defers Wealth Clock / Night
 -- Memory Match, never blocks convert/quests (separate tasks), and
 -- gives up after 15 min so toys cannot starve.
-if not n and af.farm_boost_guard and af.autofarm then
+local AtlasDeferredToy = false
+if not n and af.farm_boost_guard == true and af.autofarm == true then
 	const Left, Stacks = AtlasFieldBoostLeft(ad.FieldName)
-	const Wanted = if type(af.boosters_wanted) == "number" then af.boosters_wanted else 1
+	local Wanted = if type(af.boosters_wanted) == "number" then af.boosters_wanted else 1
+	Wanted = if Wanted ~= Wanted then math.huge else math.clamp(Wanted, 1, 4)
 	if Left and Stacks >= Wanted then
 		AtlasBoostGuardSince = AtlasBoostGuardSince or os.clock()
 		if os.clock() - AtlasBoostGuardSince < 900 then
 			for Name in q do
 				if Name ~= "Wealth Clock" and Name ~= "Night Memory Match" then
 					q[Name] = nil
+					AtlasDeferredToy = true
 				end
 			end
 			if not next(q) then
@@ -50658,7 +51108,9 @@ if l.Cancelled then
 if n then
 		c = os.clock() + r
 	else
-		b = os.clock() + r
+		-- Deferred toys recheck in 30s like the all-deferred path;
+		-- the cooldown wait r would starve them minutes past boost end.
+		b = os.clock() + (if AtlasDeferredToy then math.min(r, 30) else r)
 	end
 
 return true
@@ -51552,7 +52004,8 @@ then
 
 if ad.convert_reset then
 		j()
-	elseif o and ad.convert_instant and ad.convert_allowed_instants.Whirligig then
+	elseif o and ad.convert_instant == true and type(ad.convert_allowed_instants) == "table"
+		and ad.convert_allowed_instants.Whirligig == true then
 		k(q or af().PlayerActiveTimes)
 	end
 
@@ -51832,7 +52285,7 @@ const aj = ae.Mondo
 		return true
 	end
 
-if not ah or not ah.Parent then
+if not ah or ah.Parent ~= aj then
 		const ak = aj:FindFirstChild"HumanoidRootPart"
 ah = if ak and ak:IsA"BasePart"then ak else nil
 	end
@@ -51841,8 +52294,8 @@ if not ah then
 		return true
 	end
 
-const ak = if ad.stingers then ad.stingers_wl["Mondo Chick"] else nil
-	const b = if ad.starsaw then ad.starsaw_wl["Mondo Chick"] else nil
+const ak = if ad.stingers == true and type(ad.stingers_wl) == "table" then ad.stingers_wl["Mondo Chick"] == true else nil
+	const b = if ad.starsaw == true and type(ad.starsaw_wl) == "table" then ad.starsaw_wl["Mondo Chick"] == true else nil
 
 if ak or b then
 		af(ai, {
@@ -51886,19 +52339,13 @@ if ac.FieldName ~= "Stump Field" then
 		return true
 	end
 
-if ai and not ai.Parent then
-		ai = nil
-	end
-
-if not ai then
-		const b = ak:FindFirstChild"Target"		const c = ak:FindFirstChild"HumanoidRootPart"
-
-if c and c:IsA"BasePart"and b and b:IsA"ObjectValue"then
-			const d = b.Value
-
-if d and d.Name == af.Name then
-				ai = c
-			end
+ai = nil
+	const AtlasTarget = ak:FindFirstChild"Target"
+	const AtlasRoot = ak:FindFirstChild"HumanoidRootPart"
+	if AtlasRoot and AtlasRoot:IsA"BasePart"and AtlasTarget and AtlasTarget:IsA"ObjectValue"then
+		const AtlasValue = AtlasTarget.Value
+		if AtlasValue and AtlasValue.Name == af.Name then
+			ai = AtlasRoot
 		end
 	end
 
@@ -51906,8 +52353,8 @@ if not ai then
 		return true
 	end
 
-local b = if ad.stingers then ad.stingers_wl["Stump Snail"] else nil
-	local c = if ad.starsaw then ad.starsaw_wl["Stump Snail"] else nil
+local b = if ad.stingers == true and type(ad.stingers_wl) == "table" then ad.stingers_wl["Stump Snail"] == true else nil
+	local c = if ad.starsaw == true and type(ad.starsaw_wl) == "table" then ad.starsaw_wl["Stump Snail"] == true else nil
 
 if b or c then
 		ag(aj, {
@@ -51930,6 +52377,7 @@ const ac = a.f()
 
 const ad = a.v().Items
 const ae = a.b4()
+const AtlasFind = a.i().Find
 
 ab.Add("avoidvicious", function(af)
 	const ag = ad.Vicious
@@ -51939,7 +52387,12 @@ if not ag then
 		return true
 	end
 
-if ag.Field ~= ac.FieldName then
+if not ag.Root or not ag.Root.Parent then
+		return true
+	end
+
+const AtlasField = AtlasFind(ag.Root.Position) or ag.Field
+	if AtlasField ~= ac.FieldName then
 		return true
 	end
 
@@ -51952,7 +52405,7 @@ af.Origin = ag.Root.Position
 	af.Range = 30
 
 local ai = workspace.Particles.WTs:FindFirstChild"WaitingThorn"
-if ai and ai:IsA"BasePart"then
+if ai and ai:IsA"BasePart"and AtlasFind(ai.Position) == AtlasField then
 		af.Loot = true
 		af.Origin = ai.Position + Vector3.new(0, 0, 5)
 		af.Range = 6
@@ -51968,19 +52421,24 @@ const ad = a.f()
 
 const ae = a.b4()
 const af = a.v().Items.Aphid
+const AtlasState = a.h().State
+const AtlasFind = a.i().Find
 
 local ag
 local ah
 
 ac.Add("avoidaphid", function(ai)
-	if ag and ah and (not ag.Parent or ah.Field ~= ad.FieldName) then
+	if AtlasState.aphid ~= true then
+		return true
+	end
+	if ag and ah and (not ag.Parent or (AtlasFind(ah.Root.Position) or ah.Field) ~= ad.FieldName) then
 		ag = nil
 		ah = nil
 	end
 
 if not ag then
 		for aj, ak in af do
-			if ak.Field == ad.FieldName then
+			if (AtlasFind(ak.Root.Position) or ak.Field) == ad.FieldName then
 				ag = aj
 				ah = ak
 				break
@@ -55795,56 +56253,125 @@ const KeywordCats = {
 	{ "Stamps", { "stamp" } },
 	{ "Beesmas", { "beesmas", "gingerbread", "wreath", "ornament", "peppermint", "festive", "candy cane", "snowflake", "reindeer", "santa" } },
 	{ "Tools", { "scoop", "rake", "clippers", "magnet", "vacuum", "dipper", "scythe", "popper", "gummyballer", "gummy baller", "tide popper", "spark staff", "porcelain", "pulsar", "collector" } },
-	{ "Gems", { "gem", "ruby", "emerald", "sapphire", "topaz", "amethyst", "diamond sticker", "pearl" } },
+	{ "Gems", { " gem ", " gems ", "gemstone", "ruby", "emerald", "sapphire", "topaz", "amethyst", "diamond sticker", "pearl" } },
 	{ "Bears", { " bear" } },
 	{ "Mobs", { "ladybug", "rhino beetle", "mantis", "spider", "scorpion", "aphid", "vicious", "windy bee", "king beetle", "stump snail", "coconut crab", "mondo chick", "rogue" } },
 	{ "Art", { "painting", "portrait", "canvas", "doodle", "sketch" } },
 }
 
--- Category from game data first (entry fields), name keywords second.
+-- Every category a sticker matches, in priority order: game-data
+-- entry fields first, then zodiac, name keywords, bee. A sticker can
+-- match more than one ("Hive Skin Voucher", "Beesmas Bear",
+-- "Bear Bee"); Don't Stack must see them all, not just the first.
 -- Unknown stays unknown: never invent a category to block or allow.
-function Finder.CategoryOf(Name, Entry)
+function Finder.CategoriesOf(Name, Entry)
+	const Found, Seen = {}, {}
+	local function Add(Cat)
+		if Cat and not Seen[Cat] then
+			Seen[Cat] = true
+			table.insert(Found, Cat)
+		end
+	end
 	if type(Entry) == "table" then
+		local function AddFromText(Value)
+			if type(Value) ~= "string" or Value == "" then
+				return
+			end
+			-- whole-phrase category match: "Beesmas" must not match
+			-- "Bees", "Party" must not match "Art". Singular forms
+			-- (Bee, Voucher, Hive Skin...) map to the picker names.
+			const Lower = " " .. string.gsub(string.lower(Value), "[^%a%d]+", " ") .. " "
+			for _, Cat in ipairs(Categories) do
+				if string.find(Lower, " " .. string.lower(Cat) .. " ", 1, true) then
+					Add(Cat)
+				end
+			end
+			for _, Alias in ipairs({ { "bee", "Bees" }, { "bear", "Bears" }, { "mob", "Mobs" }, { "gem", "Gems" }, { "tool", "Tools" }, { "stamp", "Stamps" }, { "voucher", "Vouchers" }, { "hive skin", "Hive Skins" }, { "cub skin", "Cub Skins" }, { "star sign", "Star Signs" } }) do
+				if string.find(Lower, " " .. Alias[1] .. " ", 1, true) then
+					Add(Alias[2])
+				end
+			end
+		end
 		for _, Field in ipairs({ "Category", "SubCategory", "StickerCategory", "Group" }) do
 			const Value = Entry[Field]
-			if type(Value) == "string" and Value ~= "" then
-				const Lower = string.lower(Value)
-				for _, Cat in ipairs(Categories) do
-					if Lower == string.lower(Cat) or string.find(Lower, string.lower(Cat), 1, true) then
-						return Cat
+			if type(Value) == "string" then
+				AddFromText(Value)
+			elseif type(Value) == "table" then
+				-- A table category was ignored before, so a protected
+				-- sticker could read stack-ready. Read the bounded
+				-- shapes game data may use: list (order kept),
+				-- {Name/Type = ...}, and set form ({["Hive Skins"]=true}).
+				for I = 1, math.min(#Value, 8) do
+					const Item = Value[I]
+					if type(Item) == "string" then
+						AddFromText(Item)
+					elseif type(Item) == "table" then
+						AddFromText(Item.Name)
+						AddFromText(Item.Type)
+					end
+				end
+				AddFromText(Value.Name)
+				AddFromText(Value.Type)
+				local SeenKeys = 0
+				for Key, Item in pairs(Value) do
+					SeenKeys += 1
+					if SeenKeys > 16 then
+						break
+					end
+					if Item == true and type(Key) == "string" then
+						AddFromText(Key)
 					end
 				end
 			end
 		end
 	end
 	if type(Name) ~= "string" or Name == "" then
-		return nil
+		return Found
 	end
-	const Lower = " " .. string.lower(Name) .. " "
+	-- Normalize punctuation to spaces like the entry-field path:
+	-- punctuation must not hide a category ("Hive-Skin", "Leo!",
+	-- "Gem!", "Basic Bee!" all missed before, and Hive/Cub/Star
+	-- are Don't Stack by default).
+	const Lower = " " .. string.gsub(string.lower(Name), "[^%a%d]+", " ") .. " "
+	-- Zodiac first: Gemini contains "gem" and Scorpio starts like
+	-- "scorpion", so keyword substrings must never steal a star sign
+	-- (Star Signs is Don't Stack by default; Gems/Mobs are not).
+	for _, Sign in ipairs(Zodiac) do
+		if string.find(Lower, " " .. Sign .. " ", 1, true) or string.find(Lower, Sign .. " sign", 1, true) then
+			Add("Star Signs")
+			break
+		end
+	end
 	for _, Pair in ipairs(KeywordCats) do
 		for _, Word in ipairs(Pair[2]) do
 			if string.find(Lower, Word, 1, true) then
-				return Pair[1]
+				Add(Pair[1])
+				break
 			end
 		end
 	end
-	for _, Sign in ipairs(Zodiac) do
-		if string.find(Lower, " " .. Sign .. " ", 1, true) or string.find(Lower, Sign .. " sign", 1, true) then
-			return "Star Signs"
-		end
-	end
 	if string.find(Lower, " bee ", 1, true) or string.sub(Lower, -5) == " bee " then
-		return "Bees"
+		Add("Bees")
 	end
-	return nil
+	return Found
+end
+
+-- First match only, for display/back-compat. Blocking uses all.
+function Finder.CategoryOf(Name, Entry)
+	return Finder.CategoriesOf(Name, Entry)[1]
 end
 
 function Finder.DontStackBlocked(Name, Entry)
-	const Cat = Finder.CategoryOf(Name, Entry)
-	if Cat and getgenv().AtlasDontStackCategories[Cat] == true then
-		return true, Cat
+	-- ANY matched Don't Stack category blocks, even when an earlier
+	-- matched category is toggled off ("Hive Skin Voucher" with
+	-- Vouchers off but Hive Skins on must still refuse).
+	const Cats = Finder.CategoriesOf(Name, Entry)
+	for _, Cat in ipairs(Cats) do
+		if getgenv().AtlasDontStackCategories[Cat] == true then
+			return true, Cat
+		end
 	end
-	return false, Cat
+	return false, Cats[1]
 end
 -- Bridge for the core stacker/discard modal: selecting a protected
 -- category for stacking is refused there too, not just here.
@@ -55860,7 +56387,9 @@ function Finder.StackDecide(Name, Entry, Settings, Selected)
 	if Blocked then
 		return "blocked", `{Name} is {Cat} (Don't Stack), so Atlas will not stack it.`
 	end
-	if type(Entry) ~= "table" or not Entry.StackBuffDesc then
+	-- Empty/whitespace/non-string buff text is truthy in Luau but
+	-- is not a buff: only a real description counts.
+	if type(Entry) ~= "table" or type(Entry.StackBuffDesc) ~= "string" or not string.match(Entry.StackBuffDesc, "%S") then
 		return "no_buff", `{Name} has no stack buff in game data, so Atlas will not stack it.`
 	end
 	if not Selected then
@@ -55902,35 +56431,60 @@ local function Normalize(Name)
 	return string.gsub(string.lower(tostring(Name)), "[^%a%d]", "")
 end
 
+-- Only a real sticker entry counts: the core sticker modal already
+-- excludes Test/System and non-Sticker cosmetics, so a hidden part
+-- or config name matching one must read unknown, never as a found
+-- sticker with that picture/category. A missing CosmeticType or
+-- HiddenFromIndex stays valid (index hiding is not fake).
+local function ValidEntry(Entry)
+	if type(Entry) ~= "table" or Entry.Test or Entry.System then
+		return false
+	end
+	const Cosmetic = Entry.CosmeticType
+	return type(Cosmetic) ~= "string" or Cosmetic == "" or Cosmetic == "Sticker"
+end
+
 function Finder.EntryFor(Name)
 	const Types = StickerTypes()
 	if type(Types) ~= "table" or type(Name) ~= "string" then
 		return nil, nil
 	end
-	if type(Types[Name]) == "table" then
+	if ValidEntry(Types[Name]) then
 		return Types[Name], Name
 	end
 	const Want = Normalize(Name)
+	local Found, FoundKey = nil, nil
 	for Key, Entry in pairs(Types) do
-		if type(Entry) == "table" and Normalize(Key) == Want then
-			return Entry, Key
+		if ValidEntry(Entry) and Normalize(Key) == Want then
+			if Found then
+				-- Two real stickers normalize to the same name:
+				-- unknown beats the wrong picture/category.
+				return nil, nil
+			end
+			Found, FoundKey = Entry, Key
 		end
 	end
-	return nil, nil
+	return Found, FoundKey
 end
 
 -- Real sticker picture, or nil (UI falls back to the first letter).
+-- A garbage Image string must read nil too, or the panel hides the
+-- letter and shows a blank picture.
 function Finder.ImageFor(Name)
 	const Entry = Finder.EntryFor(Name)
-	if Entry and type(Entry.Image) == "string" and Entry.Image ~= "" then
-		local Image = Entry.Image
-		while string.sub(Image, 1, 13) == "rbxassetid://" and string.sub(Image, 14, 26) == "rbxassetid://" do
+	if Entry and type(Entry.Image) == "string" then
+		local Image = string.gsub(string.gsub(Entry.Image, "^%s+", ""), "%s+$", "")
+		while string.sub(Image, 1, 26) == "rbxassetid://rbxassetid://" do
 			Image = string.sub(Image, 14)
 		end
 		if string.match(Image, "^%d+$") then
-			Image = "rbxassetid://" .. Image
+			return "rbxassetid://" .. Image
 		end
-		return Image
+		if string.match(Image, "^rbxassetid://%d+$")
+			or (string.sub(Image, 1, 11) == "rbxasset://" and #Image > 11 and not string.find(Image, "%s"))
+			or (string.sub(Image, 1, 11) == "rbxthumb://" and #Image > 11 and not string.find(Image, "%s")) then
+			return Image
+		end
 	end
 	return nil
 end
@@ -55968,11 +56522,17 @@ function Finder.BeeCount()
 					local Occupied = 0
 					for _, Cell in ipairs(Cells:GetChildren()) do
 						const TypeVal = Cell:FindFirstChild("CellType")
-						if TypeVal and TypeVal.Value ~= "Empty" and TypeVal.Value ~= "None" and TypeVal.Value ~= "" then
+						if TypeVal and type(TypeVal.Value) == "string" and TypeVal.Value ~= "Empty" and TypeVal.Value ~= "None" and TypeVal.Value ~= "" then
 							Occupied += 1
 						end
 					end
-					Bees, Source = Occupied, "hive"
+					-- 0 occupied is not proof of 0 bees (hive may not be
+					-- loaded, or CellType may differ): leave Bees nil so
+					-- the stats fallback / bees_unknown wins over a
+					-- false "you have 0". >50 cells is garbage too.
+					if Occupied >= 1 and Occupied <= 50 then
+						Bees, Source = Occupied, "hive"
+					end
 				end
 				break
 			end
@@ -55983,10 +56543,10 @@ function Finder.BeeCount()
 		if type(Stats) == "table" then
 			for _, Key in ipairs({ "BeeCount", "HiveBees", "Bees" }) do
 				const Value = Stats[Key]
-				if type(Value) == "number" and Value >= 0 and Value <= 50 then
+				if type(Value) == "number" and Value >= 1 and Value <= 50 then
 					Bees, Source = math.floor(Value), "stats"
 					break
-				elseif type(Value) == "table" and Count(Value) <= 50 then
+				elseif type(Value) == "table" and Count(Value) >= 1 and Count(Value) <= 50 then
 					Bees, Source = Count(Value), "stats"
 					break
 				end
@@ -56067,7 +56627,9 @@ function Finder.QuestState()
 		table.sort(FnNames)
 		Result.Raw = `fns[{table.concat(FnNames, ",")}]`
 		const QuestID = AtlasSafeCall(Seeker.GetQuestID)
-		if type(QuestID) == "number" then
+		-- Only 0 (none) or a finite >=1 id counts: NaN ~= 0 is true
+		-- in Luau, so garbage must never read as quest active.
+		if type(QuestID) == "number" and (QuestID == 0 or (QuestID >= 1 and QuestID < math.huge)) then
 			Result.QuestID = QuestID
 			Result.Active = QuestID ~= 0
 			Result.Note = "questid"
@@ -56085,8 +56647,11 @@ function Finder.QuestState()
 			Result.Raw ..= ` data(noarg)={type(Data)}`
 		end
 		if type(Data) == "table" then
-			Result.Rank = tonumber(Data.Rank or Data.QuestRank or Data.Level)
-			if Data.Active == true or Data.QuestActive == true or (type(Data.QuestID) == "number" and Data.QuestID ~= 0) then
+			-- Only a finite 1..100 rank is shown; garbage
+			-- (inf/NaN/negative/huge) stays nil, never "rank inf".
+			const Rank = tonumber(Data.Rank or Data.QuestRank or Data.Level)
+			Result.Rank = if Rank and Rank >= 1 and Rank <= 100 then math.floor(Rank) else nil
+			if Data.Active == true or Data.QuestActive == true or (type(Data.QuestID) == "number" and Data.QuestID >= 1 and Data.QuestID < math.huge) then
 				Result.Active = true
 				Result.Note = "seekerdata"
 			elseif Result.QuestID == nil then
@@ -56107,13 +56672,16 @@ function Finder.InboxCount()
 	if type(Stats) == "table" then
 		for _, Key in ipairs({ "StickerInbox", "InboxStickers" }) do
 			const Value = Stats[Key]
-			if type(Value) == "table" then
+			if type(Value) == "table" and Count(Value) > 0 then
 				Inbox = Count(Value)
 				break
-			elseif type(Value) == "number" then
-				Inbox = Value
+			elseif type(Value) == "number" and Value >= 1 and Value < math.huge then
+				Inbox = math.floor(Value)
 				break
 			end
+			-- 0/empty is not proof of an empty inbox (same rule as
+			-- BeeCount): keep looking at the next key, else unknown.
+			-- Garbage counts are never printed either.
 		end
 	end
 	return Inbox
@@ -56125,7 +56693,14 @@ local function RootPosition()
 		const Character = LocalPlayer.Character
 		const Root = Character and Character:FindFirstChild("HumanoidRootPart")
 		if Root then
-			Pos = Root.Position
+			-- A NaN/inf root must read unknown distance, never
+			-- "nan studs" with a blank direction.
+			const P = Root.Position
+			if type(P.X) == "number" and P.X == P.X and math.abs(P.X) < math.huge
+				and type(P.Y) == "number" and P.Y == P.Y and math.abs(P.Y) < math.huge
+				and type(P.Z) == "number" and P.Z == P.Z and math.abs(P.Z) < math.huge then
+				Pos = P
+			end
 		end
 	end)
 	return Pos
@@ -56144,6 +56719,61 @@ local function DirectionWord(From, To)
 	return if Ns ~= "" then Ns else Ew
 end
 
+-- Visible position for a scanned child: a part itself, a model's
+-- pivot (only if some part is visible), or a wrapper (Folder etc.)
+-- whose first visible part is the spot. Wrapper children were
+-- silently missed before (Pos stayed nil), so Atlas could say no
+-- sticker was visible while one was right there. Bounded at 80
+-- descendants so a huge model cannot stall the check. Also
+-- returns the visible part: identity attrs/name may live on it,
+-- not on the wrapper.
+local function VisiblePos(Child)
+	-- Only a finite position may reach Distance/Direction/sort:
+	-- NaN distance breaks table.sort order and read "nan studs".
+	local function FinitePos(Pos)
+		local Ok = false
+		pcall(function()
+			Ok = type(Pos.X) == "number" and Pos.X == Pos.X and math.abs(Pos.X) < math.huge
+				and type(Pos.Y) == "number" and Pos.Y == Pos.Y and math.abs(Pos.Y) < math.huge
+				and type(Pos.Z) == "number" and Pos.Z == Pos.Z and math.abs(Pos.Z) < math.huge
+		end)
+		return Ok
+	end
+	local Pos, Visible, FoundPart = nil, false, nil
+	pcall(function()
+		if Child:IsA("BasePart") then
+			Visible, FoundPart = Child.Transparency < 1, Child
+			Pos = if FinitePos(Child.Position) then Child.Position else nil
+		else
+			local Pivot = nil
+			if Child:IsA("Model") then
+				-- A throwing/nil pivot must not hide a finite part.
+				pcall(function() Pivot = Child:GetPivot().Position end)
+			end
+			local Seen, PartPos = 0, nil
+			for _, Part in ipairs(Child:GetDescendants()) do
+				Seen += 1
+				if Seen > 80 then
+					break
+				end
+				if Part:IsA("BasePart") and Part.Transparency < 1 then
+					-- First visible part keeps identity; position
+					-- comes from the first finite visible part, so
+					-- a NaN part/pivot cannot hide a real sticker.
+					FoundPart = FoundPart or Part
+					if FinitePos(Part.Position) then
+						PartPos = Part.Position
+						break
+					end
+				end
+			end
+			Pos = if FinitePos(Pivot) then Pivot else PartPos
+			Visible = FoundPart ~= nil and Pos ~= nil
+		end
+	end)
+	return Pos, Visible, FoundPart
+end
+
 -- Hidden stickers: visible client instances only, bounded scan.
 -- Name from attributes first, instance name second. No collect call.
 function Finder.ScanHidden()
@@ -56159,44 +56789,88 @@ function Finder.ScanHidden()
 			break
 		end
 		Scanned += 1
-		local Pos, Visible = nil, false
-		pcall(function()
-			if Child:IsA("BasePart") then
-				Pos, Visible = Child.Position, Child.Transparency < 1
-			elseif Child:IsA("Model") then
-				Pos = Child:GetPivot().Position
-				for _, Part in ipairs(Child:GetDescendants()) do
-					if Part:IsA("BasePart") and Part.Transparency < 1 then
-						Visible = true
+		const Pos, Visible, Part = VisiblePos(Child)
+		if Pos and Visible then
+			-- Identity may sit on the wrapper or on the visible part
+			-- inside it. Try every candidate in order (wrapper attrs,
+			-- part attrs, wrapper name, part name) and take the first
+			-- that is a real sticker: a generic/whitespace/non-string/
+			-- unknown attr must not hide a real name sitting next to it.
+			const Candidates = {}
+			local function AddCandidate(Value, Kind)
+				if type(Value) == "string" and string.find(Value, "[%a%d]") then
+					table.insert(Candidates, { Value, Kind })
+				end
+			end
+			AddCandidate(Child:GetAttribute("StickerType"), "attr")
+			AddCandidate(Child:GetAttribute("Type"), "attr")
+			AddCandidate(Child:GetAttribute("Sticker"), "attr")
+			if Part and Part ~= Child then
+				AddCandidate(Part:GetAttribute("StickerType"), "attr")
+				AddCandidate(Part:GetAttribute("Type"), "attr")
+				AddCandidate(Part:GetAttribute("Sticker"), "attr")
+			end
+			AddCandidate(Child.Name, "name")
+			if Part and Part ~= Child then
+				AddCandidate(Part.Name, "name")
+			end
+			local Name, Identity = nil, "attr"
+			if StickerTypes() then
+				for _, Candidate in ipairs(Candidates) do
+					const CandidateEntry, Canonical = Finder.EntryFor(Candidate[1])
+					if Canonical then
+						Name, Identity = Canonical, Candidate[2]
 						break
 					end
 				end
 			end
-		end)
-		if Pos and Visible then
-			local Name = Child:GetAttribute("StickerType") or Child:GetAttribute("Type") or Child:GetAttribute("Sticker")
-			local Identity = "attr"
-			if type(Name) ~= "string" or Name == "" then
-				Name = Child.Name
-				if Finder.EntryFor(Name) then
-					Identity = "name"
-				elseif StickerTypes() then
-					-- Game data loaded and this name is not a sticker in
-					-- it (e.g. HiddenStickerPart): identity unknown,
-					-- never present the part name as the sticker.
-					Name, Identity = "Hidden sticker (name unknown)", "unknown"
-				else
-					Identity = "name?"
+			if not Name then
+				-- No validated candidate: keep the first candidate text
+				-- (shown only while game data is unloaded; with data
+				-- loaded the check below reads it unknown) -- except a
+				-- known-generic token, which is never an identity and
+				-- must not hide a real name next to it even unloaded.
+				-- Generic-only unloaded reads unknown, not "Sticker".
+				-- (A real sticker with a generic name still wins above
+				-- once game data validates it.)
+				const Generic = { sticker = true, hiddensticker = true, hiddenstickerpart = true, stickerpart = true, part = true }
+				for _, Candidate in ipairs(Candidates) do
+					if not Generic[Normalize(Candidate[1])] then
+						Name, Identity = Candidate[1], Candidate[2]
+						break
+					end
+				end
+				if not Name then
+					if StickerTypes() then
+						const First = Candidates[1]
+						Name, Identity = if First then First[1] else Child.Name, if First then First[2] else "name"
+					else
+						Name, Identity = "Hidden sticker (name unknown)", "unknown"
+					end
 				end
 			end
-			const Dist = if Root then math.floor((Pos - Root).Magnitude) else nil
+			-- Validate attr AND instance names against real sticker
+			-- data: a known name shows in its canonical game-data
+			-- spelling (picture/category match); with game data
+			-- loaded, an unknown name (e.g. HiddenStickerPart, or a
+			-- garbage attribute) is never presented as the sticker.
+			const Entry, Canonical = Finder.EntryFor(Name)
+			if Entry and Canonical then
+				Name = Canonical
+			elseif StickerTypes() then
+				Name, Identity = "Hidden sticker (name unknown)", "unknown"
+			elseif Identity == "name" then
+				Identity = "name?"
+			end
+			local Dist = if Root then math.floor((Pos - Root).Magnitude) else nil
+			if Dist ~= nil and (Dist ~= Dist or Dist == math.huge) then Dist = nil end
 			table.insert(Found, {
 				Name = tostring(Name),
 				RawName = Child.Name,
 				Identity = Identity,
 				Position = Pos,
 				Distance = Dist,
-				Direction = if Root then DirectionWord(Root, Pos) else "?",
+				Direction = if Root and Dist then DirectionWord(Root, Pos) else "?",
 				Key = tostring(Child:GetDebugId()),
 			})
 		end
@@ -56204,7 +56878,7 @@ function Finder.ScanHidden()
 	table.sort(Found, function(A, B)
 		return (A.Distance or math.huge) < (B.Distance or math.huge)
 	end)
-	return Found, `scanned {Scanned}`
+	return Found, if Scanned >= 200 and #Folder:GetChildren() > 200 then "scanned 200+" else `scanned {Scanned}`
 end
 
 -- Dig token name match, strict on purpose: the instance name or an
@@ -56220,9 +56894,15 @@ function Finder.IsDigTokenName(Name)
 	if not string.find(Lower, "sticker", 1, true) then
 		return false
 	end
-	return string.find(Lower, "rainbow", 1, true) ~= nil
-		or string.find(Lower, "seeker", 1, true) ~= nil
-		or string.find(Lower, "dig", 1, true) ~= nil
+	if string.find(Lower, "rainbow", 1, true) or string.find(Lower, "seeker", 1, true) then
+		return true
+	end
+	-- "dig" as a whole word only: bare substring matched "Digital
+	-- Sticker", faking a dug-sticker find that never happened.
+	const Words = " " .. string.gsub(Lower, "[^%a%d]+", " ") .. " "
+	return string.find(Words, " dig ", 1, true) ~= nil
+		or string.find(Words, " digging ", 1, true) ~= nil
+		or string.find(Words, " dug ", 1, true) ~= nil
 end
 
 -- Nearest visible possible dig token: bounded scan of top-level
@@ -56241,37 +56921,29 @@ function Finder.ScanDigTokens()
 			break
 		end
 		Scanned += 1
+		const Pos, Visible, Part = VisiblePos(Child)
 		local Matched = Finder.IsDigTokenName(Child.Name)
+		if not Matched and Part and Part ~= Child then
+			Matched = Finder.IsDigTokenName(Part.Name)
+		end
 		if not Matched then
 			for _, Attr in ipairs({ "StickerType", "Type", "TokenType", "Tag" }) do
-				if Finder.IsDigTokenName(Child:GetAttribute(Attr)) then
+				if Finder.IsDigTokenName(Child:GetAttribute(Attr))
+					or (Part and Part ~= Child and Finder.IsDigTokenName(Part:GetAttribute(Attr))) then
 					Matched = true
 					break
 				end
 			end
 		end
 		if Matched then
-			local Pos, Visible = nil, false
-			pcall(function()
-				if Child:IsA("BasePart") then
-					Pos, Visible = Child.Position, Child.Transparency < 1
-				elseif Child:IsA("Model") then
-					Pos = Child:GetPivot().Position
-					for _, Part in ipairs(Child:GetDescendants()) do
-						if Part:IsA("BasePart") and Part.Transparency < 1 then
-							Visible = true
-							break
-						end
-					end
-				end
-			end)
 			if Pos and Visible then
-				const Dist = if Root then math.floor((Pos - Root).Magnitude) else nil
+				local Dist = if Root then math.floor((Pos - Root).Magnitude) else nil
+				if Dist ~= nil and (Dist ~= Dist or Dist == math.huge) then Dist = nil end
 				table.insert(Found, {
 					Name = Child.Name,
 					Position = Pos,
 					Distance = Dist,
-					Direction = if Root then DirectionWord(Root, Pos) else "?",
+					Direction = if Root and Dist then DirectionWord(Root, Pos) else "?",
 					Key = "dig:" .. tostring(Child:GetDebugId()),
 				})
 			end
@@ -56280,7 +56952,21 @@ function Finder.ScanDigTokens()
 	table.sort(Found, function(A, B)
 		return (A.Distance or math.huge) < (B.Distance or math.huge)
 	end)
-	return Found, `scanned {Scanned}`
+	return Found, if Scanned >= 300 and #Folder:GetChildren() > 300 then "scanned 300+" else `scanned {Scanned}`
+end
+
+-- QuestState Active=false is only proven "no quest" when the read
+-- actually answered (Note questid/seekerdata). Unreadable / no
+-- module / no table means Atlas does not know: never tell the
+-- player to start a quest they may already have.
+local function QuestUnreadable(Quest)
+	-- Only Active true/false from a read that answered (Note
+	-- questid/seekerdata) is proven. Note=nil, garbage Active
+	-- ("false", 1) or an unreadable note is unknown, never
+	-- "start a quest" and never "quest active".
+	return type(Quest) ~= "table"
+		or (Quest.Active ~= true and Quest.Active ~= false)
+		or (Quest.Note ~= "questid" and Quest.Note ~= "seekerdata")
 end
 
 -- Dig self-check, pure. Gate order: bees -> equipped -> quest.
@@ -56305,7 +56991,10 @@ function Finder.DigDecide(Settings, Probe)
 		end
 		return "equip", "Dig check: equip Sticker-Seeker (Hub Field Shop craft) first."
 	end
-	if not Probe.Quest or not Probe.Quest.Active then
+	if QuestUnreadable(Probe.Quest) then
+		return "quest_unknown", "Dig check waits: Atlas could not read your seeker quest yet. Tap Check Stickers Now again in a bit."
+	end
+	if not Probe.Quest.Active then
 		return "start_quest", "Dig check: start a seeker quest in Hive Hub first."
 	end
 	if Probe.DigNearest and Probe.DigNearest[1] then
@@ -56319,8 +57008,14 @@ end
 function Finder.Decide(Settings, Probe)
 	Settings = Settings or {}
 	Probe = Probe or {}
-	if Probe.Inbox and Probe.Inbox >= 180 then
-		return "inbox_full", `Sticker inbox nearly full ({Probe.Inbox}/200). Stack or place soon; inbox auto-discards after 48h.`
+	if type(Probe.Inbox) == "number" and Probe.Inbox >= 180 and Probe.Inbox < math.huge then
+		return "inbox_full", `Sticker inbox nearly full ({math.floor(Probe.Inbox)}/200). Stack or place soon; inbox auto-discards after 48h.`
+	end
+	-- A visible hidden sticker is actionable now; seeker gates wait
+	-- behind it (they return once no hidden sticker is visible).
+	if Settings.Hidden and Probe.Nearest and Probe.Nearest[1] then
+		const Near = Probe.Nearest[1]
+		return "hidden_near", `Hidden sticker near: {Near.Name}, {Near.Distance or "?"} studs {Near.Direction}. Walk there and click it.`
 	end
 	if Settings.Seeker and Probe.Bees ~= nil and Probe.Bees < 15 then
 		return "locked_bees", `Need 15 bees for Sticker-Seeker Rank 1 (you have {Probe.Bees}). Hidden stickers still work.`
@@ -56329,14 +57024,16 @@ function Finder.Decide(Settings, Probe)
 		return "bees_unknown", "Bee count unreadable, seeker checks wait. Hidden stickers still work."
 	end
 	if Settings.Seeker and not Probe.Equipped then
+		if Probe.Owned then
+			return "equip", "You own Sticker-Seeker - equip it to do seeker quests."
+		end
 		return "equip", "Equip Sticker-Seeker (Hive Hub shop) to do seeker quests."
+	end
+	if Settings.Seeker and QuestUnreadable(Probe.Quest) then
+		return "quest_unknown", "Atlas could not read your seeker quest yet. Hidden stickers still work; tap Check Stickers Now again in a bit."
 	end
 	if Settings.Seeker and Probe.Quest and not Probe.Quest.Active then
 		return "start_quest", "Start seeker quest in Hive Hub (Sticker-Seeker Quest Machine)."
-	end
-	if Settings.Hidden and Probe.Nearest and Probe.Nearest[1] then
-		const Near = Probe.Nearest[1]
-		return "hidden_near", `Hidden sticker near: {Near.Name}, {Near.Distance or "?"} studs {Near.Direction}. Walk there and click it.`
 	end
 	if Settings.Seeker and Probe.Quest and Probe.Quest.Active then
 		return "quest_active", `Seeker quest active{if Probe.Quest.Rank then ` (rank {Probe.Quest.Rank})` else ""}. Atlas alerts on hidden stickers.`
@@ -56416,7 +57113,7 @@ function Finder.ProofScan(Probe)
 			if #Samples < 2 then
 				local PosText = "?"
 				pcall(function()
-					const Pos = if Child:IsA("BasePart") then Child.Position elseif Child:IsA("Model") then Child:GetPivot().Position else nil
+					const Pos = VisiblePos(Child)
 					if Pos then PosText = `{math.floor(Pos.X)},{math.floor(Pos.Y)},{math.floor(Pos.Z)}` end
 				end)
 				if #Samples == 0 then
@@ -56531,6 +57228,17 @@ local function AnomalySettings()
 		UseRuneShard = State.anomaly_use_shards == true,
 		CollectLoot = State.anomaly_collect_loot ~= false,
 	}
+end
+
+-- wiring-audit: walk prep yields to quest/matfarm/farming, which own
+-- movement through the task queue. Switch reads only; never cancels.
+local function AtlasBusy()
+	local Busy = false
+	pcall(function()
+		const State = a.h().State
+		Busy = State.quest_enabled == true or State.matfarm_enabled == true or State.autofarm == true
+	end)
+	return Busy
 end
 
 const AnomalyLabelLines = { anomaly_status = 3, anomaly_debug = 8, anomaly_plan = 4 }
@@ -56698,8 +57406,18 @@ local function AnomalyCheck(Force, ConfirmedChange, Proof)
 		Extra = " Turn on Auto Anomalies for Atlas to change it."
 	elseif BestDecision == "change" and BestRune then
 		-- Press needs proximity (FindRune/IsInReach): walk to rune first
-		-- so a far Press cannot silently no-op and burn the cap.
-		if BestRune.Instance then
+		-- so a far Press cannot silently no-op and burn the cap. Walk
+		-- ONLY when every ChangeGuarded gate already passes, so a
+		-- confirm/cap/timer wait never moves the player, and defer to
+		-- quest/matfarm/farming unless the player just confirmed.
+		const BusyDefer = AtlasBusy() and not ConfirmedChange
+		const Pending = Anomalies.State.PendingChange
+		const WillPress = not BusyDefer and Settings.AutoChange and BestRune.ChangeLeft == 0
+			and (tonumber(Settings.ChangeMax) or 0) > Anomalies.State.ChangesUsed
+			and Anomalies.State.LastChangeKey ~= `{BestRune.ID}|{BestRune.Shape}`
+			and (Anomalies.State.ChangesUsed == 0 or os.clock() - Anomalies.State.LastChangeAt >= 60)
+			and (not Settings.ConfirmSpend or (ConfirmedChange == true and Pending ~= nil and Pending.ID == BestRune.ID and Pending.Shape == BestRune.Shape))
+		if WillPress and BestRune.Instance then
 			pcall(function()
 				const Pos = if BestRune.Instance:IsA("BasePart") then BestRune.Instance.Position else BestRune.Instance:GetPivot().Position
 				const State = a.f()
@@ -56708,8 +57426,10 @@ local function AnomalyCheck(Force, ConfirmedChange, Proof)
 				end
 			end)
 		end
-		const Result = Anomalies.ChangeGuarded(BestRune, Settings, BestProbe, ConfirmedChange == true)
-		if Result == "pressed" then
+		const Result = if BusyDefer then "busy" else Anomalies.ChangeGuarded(BestRune, Settings, BestProbe, ConfirmedChange == true)
+		if Result == "busy" then
+			Extra = " Quest/farm is running, so the shape change waits. Atlas spent nothing."
+		elseif Result == "pressed" then
 			Extra = " Shape change sent once. Checking again soon."
 			AnomalyNotify("Rune shape change sent once. Atlas will recheck the new shape.", true)
 		elseif Result == "confirm" then
@@ -56729,21 +57449,42 @@ local function AnomalyCheck(Force, ConfirmedChange, Proof)
 		end
 	elseif BestDecision == "run" or BestDecision == "shard" then
 		AnomalyNotify(Anomalies.StatusText(BestDecision, BestRune, BestProbe, Settings), Settings.Priority <= 3)
-		-- Walk to the rune so the game's Start prompt is in reach.
-		-- No proven start/shard spend call exists, so Atlas never
-		-- presses Start or spends a shard for the player.
-		if Settings.Enabled and BestRune and BestRune.Instance and Anomalies.State.WalkedKey ~= `{BestRune.ID}|{BestRune.Shape}` then
-			Anomalies.State.WalkedKey = `{BestRune.ID}|{BestRune.Shape}`
-			const RuneInst = BestRune.Instance
-			task.spawn(function()
-				pcall(function()
-					const Pos = if RuneInst:IsA("BasePart") then RuneInst.Position else RuneInst:GetPivot().Position
-					const State = a.f()
-					if State.Humanoid and State.Root then
-						a.C().WalkTo(State.Humanoid, State.Root, Pos, 4, true)
-					end
-				end)
-			end)
+		-- Route prep only: walk to the rune so the game's Start prompt
+		-- is in reach. No proven start/shard spend call exists, so
+		-- Atlas never presses Start or spends a shard for the player.
+		-- Yields to quest/matfarm/farming; max 3 tries per rune shape,
+		-- 60s apart (WalkTo itself stops after ~6s/stuck/manual tween).
+		const WalkKey = if BestRune then `{BestRune.ID}|{BestRune.Shape}` else nil
+		if Settings.Enabled and BestRune and BestRune.Instance and Anomalies.State.WalkedKey ~= WalkKey then
+			if AtlasBusy() then
+				Extra = " Quest/farm is running, so Atlas will not walk you there. Go yourself when ready."
+			else
+				Anomalies.State.WalkTry = Anomalies.State.WalkTry or {}
+				const Try = Anomalies.State.WalkTry[WalkKey] or { N = 0, At = 0 }
+				if Try.N < 3 and (Try.N == 0 or os.clock() - Try.At >= 60) then
+					Try.N += 1
+					Try.At = os.clock()
+					Anomalies.State.WalkTry[WalkKey] = Try
+					Extra = " Atlas is walking you there - pick Start yourself."
+					const RuneInst = BestRune.Instance
+					task.spawn(function()
+						if AnomaliesSession ~= getgenv().AtlasAnomaliesSession or not AnomalySettings().Enabled or AtlasBusy() then
+							return
+						end
+						const Ok, Arrived = pcall(function()
+							const Pos = if RuneInst:IsA("BasePart") then RuneInst.Position else RuneInst:GetPivot().Position
+							const State = a.f()
+							if State.Humanoid and State.Root then
+								return a.C().WalkTo(State.Humanoid, State.Root, Pos, 4, true)
+							end
+							return false
+						end)
+						if Ok and Arrived then
+							Anomalies.State.WalkedKey = WalkKey
+						end
+					end)
+				end
+			end
 		end
 	end
 	const Status = Anomalies.StatusText(BestDecision, BestRune, BestProbe, Settings) .. Extra
@@ -57151,10 +57892,33 @@ local function StickerCheck(Force, Proof)
 		Nearest, ScanNote = StickerFinder.ScanHidden()
 	end
 	StickerFinder.State.Nearest = Nearest
+	-- Seen keys prune: forget stickers/tokens no longer visible so a
+	-- respawned or reused instance alerts again instead of never.
+	-- Only prune a kind whose scan ran COMPLETE this check: a missing
+	-- folder ("no folder") or a capped scan ("scanned 200+") did not
+	-- prove anything is gone, so Seen is kept (no re-alert storm).
+	const HiddenScanned = Settings.Hidden and ScanNote ~= "no folder" and string.sub(ScanNote, -1) ~= "+"
+	const DigScanned = DigScanNote ~= "gated" and DigScanNote ~= "no folder" and string.sub(DigScanNote, -1) ~= "+"
+	if HiddenScanned or DigScanned then
+		local Present = {}
+		if HiddenScanned then
+			for _, Item in ipairs(Nearest) do Present[Item.Key] = true end
+		end
+		if DigScanned then
+			for _, Item in ipairs(DigNearest) do Present[Item.Key] = true end
+		end
+		for Key in pairs(StickerFinder.State.Seen) do
+			local IsDig = string.sub(Key, 1, 4) == "dig:"
+			if not Present[Key] and ((IsDig and DigScanned) or (not IsDig and HiddenScanned)) then
+				StickerFinder.State.Seen[Key] = nil
+			end
+		end
+	end
 	const Inbox = StickerFinder.InboxCount()
 	const Decision, Status = StickerFinder.Decide(Settings, {
 		Bees = Bees,
 		Equipped = Equipped,
+		Owned = Owned,
 		Quest = Quest,
 		Nearest = Nearest,
 		Inbox = Inbox,
@@ -57182,7 +57946,7 @@ local function StickerCheck(Force, Proof)
 		StackNote = ` Auto Stack: {Ready} ready{if BlockedCount > 0 then `, {BlockedCount} blocked by Don't Stack` else ""}{if Settings.ConfirmStack and Ready > 0 then " (confirm on)" else ""}.`
 	end
 	local DigNote = if DigText ~= "" then " " .. DigText else ""
-	const FullStatus = Status .. StackNote .. DigNote .. (if Proof then "" else "")
+	const FullStatus = Status .. StackNote .. DigNote .. (if Proof then " Collect/dig: Not Wired Yet." else "")
 	local Debug = string.sub(`Debug: bees {Bees or "?"}({BeeSource}) seeker {if Equipped then "equipped" else EquipSource} quest {if Quest then Quest.QuestID or "?" else "skipped"} hidden {#Nearest} dig {DigDecision}({DigScanNote}) inbox {Inbox or "?"} stack ready{Ready} blocked{BlockedCount}`, 1, 168)
 	if Proof then
 		-- Proof replaces base debug so it fits 8 label lines whole;
@@ -57197,11 +57961,14 @@ local function StickerCheck(Force, Proof)
 	StickerLabel("sticker_finder_debug", Debug)
 	if Nearest[1] then
 		const Near = Nearest[1]
-		StickerLabel("sticker_finder_nearest", `Nearest: {Near.Name}, {Near.Distance or "?"} studs {Near.Direction} (+{#Nearest - 1} more)`)
+		StickerLabel("sticker_finder_nearest", `Nearest: {Near.Name}, {Near.Distance or "?"} studs {Near.Direction}{if #Nearest > 1 then ` (+{#Nearest - 1} more)` else ""}`)
 	else
 		StickerLabel("sticker_finder_nearest", "Nearest: none visible right now.")
 	end
 	-- Alert once per newly-seen hidden sticker while finder is on.
+	-- Force always answers: a Check tap with an already-Seen nearest
+	-- still notifies FullStatus instead of staying silent.
+	local Alerted = false
 	if Settings.Enabled and Settings.Hidden and Nearest[1] then
 		local NewNear = nil
 		for _, Item in ipairs(Nearest) do
@@ -57211,33 +57978,25 @@ local function StickerCheck(Force, Proof)
 			end
 		end
 		if NewNear then
-			StickerNotify(`Hidden sticker: {NewNear.Name}, {NewNear.Distance or "?"} studs {NewNear.Direction}. Walking to it.`)
+			Alerted = true
+			StickerNotify(`Hidden sticker: {NewNear.Name}, {NewNear.Distance or "?"} studs {NewNear.Direction}. Walk there and click it.`)
 		end
-		-- Collect path: walk to nearest hidden sticker with Atlas movement.
-		-- Touching/clicking in game collects; no auto-stack ever here.
-		const Target = Nearest[1]
-		StickerFinder.State.Attempted = StickerFinder.State.Attempted or {}
-		if Target and Target.Position and (Target.Distance or 9999) <= 400 and not StickerFinder.State.Collecting and not StickerFinder.State.Attempted[Target.Key] then
-			StickerFinder.State.Attempted[Target.Key] = true
-			StickerFinder.State.Collecting = Target.Key
-			task.spawn(function()
-				pcall(function()
-					const State = a.f()
-					if State.Humanoid and State.Root then
-						a.C().WalkTo(State.Humanoid, State.Root, Target.Position, 3, true)
-					end
-				end)
-				StickerFinder.State.Collecting = nil
-			end)
-		end
-	elseif Force then
+		-- Collect/dig stay Not Wired Yet: clicking is the proven-by-wiki
+		-- collect, no touch/click/remote path is proven in Atlas, so
+		-- Atlas never walks onto, clicks, or collects a sticker.
+	end
+	if Force and not Alerted then
 		StickerNotify(FullStatus, true)
 	end
 	-- Alert once per newly-seen possible dig token while finder is on.
 	if Settings.Enabled and DigDecision == "token_near" and DigNearest[1]
 		and not StickerFinder.State.Seen[DigNearest[1].Key] then
 		StickerFinder.State.Seen[DigNearest[1].Key] = true
-		StickerNotify(DigText)
+		-- A forced FullStatus already contains DigText; do not
+		-- notify the same dig token twice in one Check tap.
+		if not Force or Alerted then
+			StickerNotify(DigText)
+		end
 	end
 	if NearestPanel and NearestPanel.Visible then
 		RefreshNearestPanel()
@@ -57262,7 +58021,7 @@ end
 
 getgenv().AtlasStickerFinderSet = function(Enabled)
 	if Enabled then
-		StickerNotify("Auto Sticker Finder on. Atlas scans and walks to hidden stickers.", true)
+		StickerNotify("Auto Sticker Finder on. Atlas scans and alerts; you walk and click.", true)
 		StickerLoop()
 	else
 		StickerLabel("sticker_finder_status", "Auto Sticker Finder is off. Tap Check Stickers Now any time.")
@@ -57405,6 +58164,67 @@ function MatFarm.HelpText(Target, Switches)
 end
 function MatFarm.EggType(Name)
 	return (string.gsub(Name, " ", ""))
+end
+-- Game picture refs may be bare ids, double-prefixed, or blank.
+-- Normalize once; blank/invalid = nil so the letter tile shows.
+function MatFarm.NormalizeImage(Image)
+	if type(Image) ~= "string" then
+		return nil
+	end
+	Image = string.gsub(Image, "^%s+", "")
+	Image = string.gsub(Image, "%s+$", "")
+	while string.sub(Image, 1, 26) == "rbxassetid://rbxassetid://" do
+		Image = string.sub(Image, 14)
+	end
+	if Image == "" then
+		return nil
+	end
+	if string.match(Image, "^%d+$") then
+		return "rbxassetid://" .. Image
+	end
+	return Image
+end
+-- Tile count: exact under 10000, compact above so huge Have/Goal
+-- fits the tile (queue label keeps exact counts). Unknown = "?".
+function MatFarm.CountText(Value)
+	if type(Value) ~= "number" then
+		return "?"
+	end
+	Value = math.floor(Value)
+	if Value < 10000 then
+		return tostring(Value)
+	end
+	if Value < 1000000 then
+		return `{math.floor(Value / 1000)}k`
+	end
+	return string.format("%.1fM", Value / 1000000)
+end
+-- Queue label is 3 lines x 42 chars: fit entries, name the rest
+-- instead of silently dropping them at cap 8 / huge counts.
+function MatFarm.FitQueueText(Parts)
+	local function WrapLines(Text)
+		local Lines, Line = 0, ""
+		for Word in string.gmatch(Text, "%S+") do
+			while #Word > 42 do
+				Lines += 1
+				Word = string.sub(Word, 43)
+			end
+			if Line == "" then Line = Word
+			elseif #Line + 1 + #Word <= 42 then Line ..= " " .. Word
+			else Lines += 1 Line = Word end
+		end
+		return Lines + (if Line ~= "" then 1 else 0)
+	end
+	for Shown = #Parts, 1, -1 do
+		local Text = "Queue: " .. table.concat(Parts, "  ", 1, Shown)
+		if Shown < #Parts then
+			Text ..= ` +{#Parts - Shown} more in Pick Materials`
+		end
+		if WrapLines(Text) <= 3 then
+			return Text
+		end
+	end
+	return "Queue: empty. Tap Pick Materials."
 end
 local function MatFarmNightNote(Target, Night)
 	if Target ~= "Moon Charm" and Target ~= "Glitter" then
@@ -57650,6 +58470,15 @@ function MatFarm.AllowPlanText(Queue, Inventory, RjReserve)
 			table.insert(Parts, `{Entry.Target} ({GoalText}): spends {Plan.SpendText} - never auto-spent, manual only`)
 		elseif Plan.Ready then
 			table.insert(Parts, `{Entry.Target} ({GoalText}): craft up to {Plan.Crafts}, spends {Plan.SpendText} each`)
+		elseif Plan.NeedText == "" then
+			-- Ingredients cover 1 craft but goal/reserve caps crafts
+			-- at 0: name that, never "need ." with an empty shortfall.
+			const Have = Inventory[MatFarm.EggType(Entry.Target)] or 0
+			if (tonumber(Entry.Goal) or 0) > 0 and Have >= Entry.Goal then
+				table.insert(Parts, `{Entry.Target} ({GoalText}): goal reached, no craft planned`)
+			else
+				table.insert(Parts, `{Entry.Target} ({GoalText}): not ready, Royal Jelly reserve keeps crafts at 0`)
+			end
 		else
 			table.insert(Parts, `{Entry.Target} ({GoalText}): not ready, need {Plan.NeedText}`)
 		end
@@ -57724,6 +58553,8 @@ local function MatFarmSettings()
 	}
 end
 local MatFarmLabelLines = { matfarm_status = 12, matfarm_queue = 3, matfarm_debug = 6 }
+-- Overflow is marked with "..." on the last shown line, never
+-- silently dropped (queue/status/debug worst cases in sim).
 local function MatFarmLabel(Id, Text)
 	pcall(function()
 		const Lines, Max = {}, MatFarmLabelLines[Id] or 1
@@ -57739,6 +58570,9 @@ local function MatFarmLabel(Id, Text)
 			else table.insert(Lines, Line) Line = Word end
 		end
 		if Line ~= "" then table.insert(Lines, Line) end
+		if #Lines > Max then
+			Lines[Max] = string.sub(Lines[Max], 1, 39) .. "..."
+		end
 		for I = 1, Max do
 			const Update = a.h().GetUpdateEvent(if I == 1 then Id else Id .. I)
 			if Update then Update(Lines[I] or "") end
@@ -57841,11 +58675,11 @@ local function MatFarmQueueText(Probe)
 	end
 	const Parts = {}
 	for Index, Entry in ipairs(Queue) do
-		const Have = if Probe and Probe.Eggs then (Probe.Eggs[MatFarm.EggType(Entry.Target)] or 0) else "?"
+		const Have = if Probe and Probe.Eggs and Probe.Eggs[MatFarm.EggType(Entry.Target)] ~= nil then Probe.Eggs[MatFarm.EggType(Entry.Target)] else "?"
 		const GoalText = if (tonumber(Entry.Goal) or 0) > 0 then tostring(Entry.Goal) else "keep going"
 		table.insert(Parts, `{Index}. {Entry.Target} {Have}/{GoalText}`)
 	end
-	return "Queue: " .. table.concat(Parts, "  ")
+	return MatFarm.FitQueueText(Parts)
 end
 local MatFarmLastNotifyKey, MatFarmLastNotifyAt = nil, -1000000000
 local MatFarmLastScan, MatFarmScanFound = nil, false
@@ -57967,9 +58801,9 @@ local function MatFarmCheck(Force, Scan)
 		const ReadyEntry = Summary.CraftReady[1]
 		const Plan = MatFarm.CraftPlan(ReadyEntry.Target, Probe.Eggs, nil, Settings.RjReserve)
 		if Plan then
-			CraftSuffix = " " .. Plan.ManualText .. " Auto-craft Not Wired Yet (no proven craft path); Atlas spends nothing."
+			CraftSuffix = " Manual at Blender (Badge Bearer's Guild); no ticket speed-up. Auto-craft Not Wired Yet."
 		end
-	elseif ActiveIndex and EffectiveQueue[ActiveIndex] then
+	elseif ActiveIndex and EffectiveQueue[ActiveIndex] and Action ~= "claim_ready" then
 		const Plan = MatFarm.CraftPlan(EffectiveQueue[ActiveIndex].Target, Probe.Eggs, EffectiveQueue[ActiveIndex].Goal, Settings.RjReserve)
 		if Plan and Plan.NeedText ~= "" then
 			CraftSuffix = ` Need for 1: {Plan.NeedText}.`
@@ -58112,14 +58946,14 @@ local function MatFarmImage(Target)
 		const Eggs = game:GetService("ReplicatedStorage"):FindFirstChild("EggTypes")
 		if Eggs then
 			const Decal = Eggs:FindFirstChild(MatFarm.EggType(Target) .. "Icon")
-			if Decal and Decal:IsA("Decal") and Decal.Texture ~= "" then
-				Image = Decal.Texture
+			if Decal and Decal:IsA("Decal") then
+				Image = MatFarm.NormalizeImage(Decal.Texture)
 			end
 		end
 	end)
 	if not Image then
 		pcall(function()
-			Image = StickerFinder.ImageFor(Target) or StickerFinder.ImageFor(Target .. " Sticker")
+			Image = MatFarm.NormalizeImage(StickerFinder.ImageFor(Target) or StickerFinder.ImageFor(Target .. " Sticker"))
 		end)
 	end
 	return Image
@@ -58282,16 +59116,16 @@ local function MatFarmBuildPanel()
 		Stroke.Parent = Tile
 		const Img = Instance.new("ImageLabel")
 		Img.Name = "Pic"
-		Img.Size = UDim2.fromOffset(34, 34)
-		Img.Position = UDim2.new(0.5, -17, 0, 4)
+		Img.Size = UDim2.fromOffset(30, 30)
+		Img.Position = UDim2.new(0.5, -15, 0, 3)
 		Img.BackgroundTransparency = 1
 		Img.ScaleType = Enum.ScaleType.Fit
 		Img.ZIndex = 1003
 		Img.Parent = Tile
 		const Letter = Instance.new("TextLabel")
 		Letter.Name = "Letter"
-		Letter.Size = UDim2.fromOffset(34, 34)
-		Letter.Position = UDim2.new(0.5, -17, 0, 4)
+		Letter.Size = UDim2.fromOffset(30, 30)
+		Letter.Position = UDim2.new(0.5, -15, 0, 3)
 		Letter.BackgroundTransparency = 1
 		Letter.TextColor3 = Color3.new(1, 1, 1)
 		Letter.Font = Enum.Font.GothamBold
@@ -58301,8 +59135,8 @@ local function MatFarmBuildPanel()
 		Letter.Parent = Tile
 		const Name = Instance.new("TextLabel")
 		Name.Name = "Name"
-		Name.Size = UDim2.new(1, -6, 0, 34)
-		Name.Position = UDim2.fromOffset(3, 40)
+		Name.Size = UDim2.new(1, -6, 0, 38)
+		Name.Position = UDim2.fromOffset(3, 35)
 		Name.BackgroundTransparency = 1
 		Name.TextColor3 = Color3.new(1, 1, 1)
 		Name.Font = Enum.Font.GothamBold
@@ -58378,16 +59212,16 @@ MatFarmRefreshPanel = function()
 		QueuedGoal[Entry.Target] = Entry.Goal
 	end
 	if MatFarmPanelStatus then
-		MatFarmPanelStatus.Text = `Tap a material to queue it (goal {if Settings.Goal > 0 then Settings.Goal else "keep going"} - change Goal Amount in Toys > Crafting). Tap again to remove. {MatFarmQueueText(Probe)}`
+		MatFarmPanelStatus.Text = `Tap to queue (goal {if Settings.Goal > 0 then Settings.Goal else "keep going"}; change Goal Amount first for another goal). Tap queued tile to remove. {MatFarmQueueText(Probe)}`
 	end
 	const Accent = MatFarmAccentNow()
 	for Target, Tile in pairs(MatFarmTiles) do
-		const Have = if Probe and Probe.Eggs then (Probe.Eggs[MatFarm.EggType(Target)] or 0) else "?"
+		const Have = if Probe and Probe.Eggs then Probe.Eggs[MatFarm.EggType(Target)] else nil
 		const Goal = QueuedGoal[Target]
-		const GoalText = if Goal == nil then "" elseif Goal > 0 then ` / {Goal}` else " / keep going"
+		const GoalText = if Goal == nil then "" elseif Goal > 0 then ` / {MatFarm.CountText(Goal)}` else " / keep going"
 		const Name = Tile:FindFirstChild("Name")
 		if Name then
-			Name.Text = `{Target}\nHave {Have}{GoalText}`
+			Name.Text = `{Target}\nHave {MatFarm.CountText(Have)}{GoalText}`
 		end
 		const Stroke = Tile:FindFirstChild("PickedStroke")
 		if Stroke then
@@ -58399,9 +59233,25 @@ MatFarmRefreshPanel = function()
 		if Img and Letter then
 			const Image = MatFarmImage(Target)
 			if Image then
-				if Img.Image ~= Image then Img.Image = Image end
+				if Img.Image ~= Image then
+					Img.Image = Image
+					Img:SetAttribute("AtlasMatTries", 0)
+				end
 				Img.Visible = true
-				Letter.Visible = false
+				-- Letter stays until the picture really loads; a
+				-- failed load keeps the letter, never a blank tile.
+				Letter.Visible = not Img.IsLoaded
+				if not Img.IsLoaded and (Img:GetAttribute("AtlasMatTries") or 0) < 3 then
+					Img:SetAttribute("AtlasMatTries", (Img:GetAttribute("AtlasMatTries") or 0) + 1)
+					task.spawn(function()
+						pcall(function()
+							game:GetService("ContentProvider"):PreloadAsync({ Img })
+						end)
+						if MatFarmPanel and MatFarmPanel.Visible then
+							MatFarmRefreshPanel()
+						end
+					end)
+				end
 			else
 				Img.Visible = false
 				Letter.Visible = true
@@ -58409,7 +59259,9 @@ MatFarmRefreshPanel = function()
 		end
 	end
 	if MatFarmAllowButton then
-		MatFarmAllowButton.Text = if MatFarmAllowed then "Allow: ON (tap to turn off)" else "Allow Spending"
+		MatFarmAllowButton.Text = if MatFarmAllowed then "Allow: ON (tap to turn off)"
+			elseif MatFarmAllowPendingAt > 0 and os.clock() - MatFarmAllowPendingAt <= 15 then "Tap again to confirm Allow"
+			else "Allow Spending"
 		const Stroke = MatFarmAllowButton:FindFirstChild("PickedStroke")
 		if Stroke then
 			Stroke.Color = Accent
@@ -58474,10 +59326,11 @@ end
 getgenv().AtlasMatFarmSet = function(Enabled, Loaded)
 	-- Config load/import (Loaded) can flip the saved switch, but it
 	-- must never arm spending or ping: Allow resets and the player
-	-- presses it again for this session's queue.
-	if Loaded then
-		MatFarmSetAllowed(false)
-	end
+	-- presses it again for this session's queue. A manual Farm
+	-- Materials toggle is a settings change too, so it disarms
+	-- Allow/pending the same way (queue itself is kept).
+	const WasArmed = MatFarmAllowed or MatFarmAllowPendingAt > 0
+	MatFarmSetAllowed(false)
 	if Enabled then
 		MatFarmLoop()
 	end
@@ -58488,16 +59341,17 @@ getgenv().AtlasMatFarmSet = function(Enabled, Loaded)
 	if Loaded then
 		return
 	end
+	const AllowNote = if WasArmed then " Allow turned off - press Allow Spending again." else ""
 	if Enabled then
 		if not MatFarmTaskSlotted then
-			MatFarmNotify("Farm Materials: plan only right now (task slot not proven). Queue + Allow still work; farm the field in the plan.")
+			MatFarmNotify("Farm Materials: plan only right now (task slot not proven). Queue + Allow still work; farm the field in the plan." .. AllowNote)
 		elseif #getgenv().AtlasMatFarmQueue == 0 then
-			MatFarmNotify("Farm Materials on. Queue is empty - tap Pick Materials and tap what to grind. Turn on Auto Farm too.")
+			MatFarmNotify("Farm Materials on. Queue is empty - tap Pick Materials and tap what to grind. Turn on Auto Farm too." .. AllowNote)
 		else
-			MatFarmNotify("Farm Materials on. Atlas grinds the queue field; quests still win. Press Allow Spending before any craft.")
+			MatFarmNotify("Farm Materials on. Atlas grinds the queue field; quests still win. Press Allow Spending before any craft." .. AllowNote)
 		end
 	else
-		MatFarmNotify("Farm Materials off. Queue kept this server only, nothing spent. Your picked field resumes with Auto Farm.")
+		MatFarmNotify("Farm Materials off. Queue kept this server only, nothing spent. Your picked field resumes with Auto Farm." .. AllowNote)
 	end
 end
 getgenv().AtlasMatFarmCheck = function(Force)
@@ -60150,6 +61004,9 @@ end
 local function StarsText(Probe)
 	const State = Probe.State
 	local Warn = ""
+	if State.stingers == true then
+		Warn ..= " Warn: Auto Stingers ON - can spend Stingers."
+	end
 	if State.starsaw == true then
 		Warn ..= " Warn: Auto Star Saw ON - can spend Stingers."
 	end
