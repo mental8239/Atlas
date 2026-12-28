@@ -954,6 +954,15 @@ local function UpdatePillCounts()
 		end
 		Pill.Text = FilterName .. " " .. N
 	end
+	for GoalName, Pill in pairs(GoalButtons) do
+		local N = 0
+		for _, Combo in ipairs(CachedCombos) do
+			-- Goal count = cards that goal tap will show: color/Best
+			-- filter plus goal (All = every combo with that goal).
+			if (ActiveFilter == "All" or MatchesFilter(Combo, ActiveFilter, "All")) and GoalOf(Combo)[GoalName] then N += 1 end
+		end
+		Pill.Text = GoalName .. " " .. N
+	end
 	-- Only freeze counts once every combo's name + Display read real:
 	-- an empty first read would lock wrong Best/Lobs numbers on the
 	-- pills forever, even though BestOf/Lobs themselves now heal.
@@ -2738,7 +2747,6 @@ local function RjCheck(Notify)
 	return Ready
 end
 getgenv().AtlasRjCheck = function(Notify) task.spawn(function() pcall(RjCheck, Notify == true) end) end
-
 
 getgenv().AtlasPanelShared = { Gui=Gui, GuiParent=GuiParent, Session=Session, LocalPlayer=LocalPlayer, ReplicatedStorage=ReplicatedStorage, MakeDraggable=MakeDraggable, ClampDragPosition=ClampDragPosition, AccentObjects=AccentObjects, AccentHooks=AccentHooks, RefreshAccent=RefreshAccent, GearImage=GearImage, GetBeeImage=GetBeeImage, NormalizeImage=NormalizeImage, PreloadImages=PreloadImages, GetStickerTypes=function() return StickerTypesCache end }
 end

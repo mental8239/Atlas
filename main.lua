@@ -9011,6 +9011,7 @@ return ab.Tab("Home", "rbxassetid://10723415903", {
 		ab.Label("Session Honey: 0", "session_honey"),
 		ab.Label("Honey Per Hour: wait 1 min", "honey_per_hour"),
 		ab.Label("Honey Gained Last Hour: 0", "honey_last_hour"),
+		ab.Label("Session Honey counts spending too, so buying gear can make it go down. Honey Per Hour needs 1 min to be fair."),
 		ab.Button("Reset stats", "reset_stats"),
 	}, { Enabled = true }),
 
@@ -9074,6 +9075,8 @@ ab.Switch("Face Fires", "face_fires", false),
 		}, { Right = true, Enabled_D = true }),
 
 ab.Folder("Guiding Star Settings", {
+			ab.Label("Farm Guiding Star (beta, off by default): with Auto Farm on and Auto Quest off, Atlas farms a tracked Guiding Star field. It summons nothing and spends nothing."),
+			ab.Label("Guiding Star: 10 min on a least-collected field (guide): x2.5 pollen/capacity/convert for the owner, x1.25 for others. Untick a field below to skip it. If Atlas cannot read the star field, it stays on your picked field."),
 			ab.Switch("Farm Guiding Star", "guiding", false),
 			ab.Dropdown(
 				"Allowed Fields",
@@ -9083,11 +9086,27 @@ ab.Folder("Guiding Star Settings", {
 				{ Field = true, Multiple = true, Blacklist = true, Width = 250 }
 			),
 			ab.Label("Stars: tap Check Stars below.", "stars_status"),
+			ab.Label("", "stars_status2"),
+			ab.Label("", "stars_status3"),
+			ab.Label("", "stars_status4"),
+			ab.Label("", "stars_status5"),
+			ab.Label("", "stars_status6"),
+			ab.Label("", "stars_status7"),
+			ab.Label("", "stars_status8"),
+			ab.Label("", "stars_status9"),
+			ab.Label("", "stars_status10"),
+			ab.Label("", "stars_status11"),
 			ab.Label("Debug: not checked yet.", "stars_debug"),
+			ab.Label("", "stars_debug2"),
+			ab.Label("", "stars_debug3"),
+			ab.Label("", "stars_debug4"),
 			ab.Button("Check Stars (Read Only)", "stars_check"),
 		}, { Enabled_D = true }),
 
 ab.Folder("Follow Player", {
+			ab.Label("Follow Player: pick a player below, turn Auto Farm on. Atlas farms the field they farm."),
+			ab.Label("Atlas sees them in game, or by websocket if they also run Atlas. Hide Other Players on + websocket off = cannot follow."),
+			ab.Label("Untick a field in Allowed Fields to skip it - Atlas stays on the last allowed field instead."),
 
 ab.Dropdown("Follow Player", "follow", nil, "None", { Start = "None", Values = ah }),
 			ab.Dropdown(
@@ -9097,13 +9116,37 @@ ab.Dropdown("Follow Player", "follow", nil, "None", { Start = "None", Values = a
 				nil,
 				{ Field = true, Multiple = true, Blacklist = true }
 			),
+			ab.Label("Place Sprinkler Only: pick a player above. Atlas goes to their field, places your equipped sprinkler, then does not farm there. None equipped = nothing placed."),
+			ab.Label("Sprinklers are bought in the Badge Bearer's Guild (15 badges above Junior to enter): Basic 1.1M, Silver 22.2M, Golden 333M, Diamond 4.4B, Supreme 55.5B honey, each + 10 badges of its rank."),
+			ab.Label("With Auto Farm on, Atlas places your equipped sprinkler in your farm field, and re-places it if you equip a better one or die. No sprinkler equipped = nothing placed."),
 			ab.Switch("Place Sprinkler Only", "follow_sprinkler_only", false),
 			ab.Label("Follow: tap Check Follow below.", "follow_status"),
+			ab.Label("", "follow_status2"),
+			ab.Label("", "follow_status3"),
+			ab.Label("", "follow_status4"),
+			ab.Label("", "follow_status5"),
+			ab.Label("", "follow_status6"),
+			ab.Label("", "follow_status7"),
+			ab.Label("", "follow_status8"),
+			ab.Label("", "follow_status9"),
+			ab.Label("", "follow_status10"),
+			ab.Label("", "follow_status11"),
+			ab.Label("", "follow_status12"),
 			ab.Label("Debug: not checked yet.", "follow_debug"),
+			ab.Label("", "follow_debug2"),
+			ab.Label("", "follow_debug3"),
+			ab.Label("", "follow_debug4"),
+			ab.Label("", "follow_debug5"),
+			ab.Label("", "follow_debug6"),
 			ab.Button("Check Follow (Read Only)", "follow_check"),
 		}),
 
 ab.Folder("Badges", {
+			ab.Label("Badge farming and Auto Claim are not wired yet - these picks do nothing yet. Claim badges in the badge menu yourself."),
+			ab.Label("Badges give Tickets + a permanent boost. 15 badges open the Badge Bearer's Guild, 1 Ace opens its back room."),
+			ab.Label("Tip: farm the field you are already questing in. A higher badge rank replaces the lower boost - they do not stack."),
+			ab.Label("Badge tickets by rank: Cadet 5, Hotshot 10, Ace 15, Master 25, Grandmaster 40 (guide). Atlas shows no badge progress - check the badge menu."),
+			ab.Label("Fast Guild path (guide): Cadet is 250k pollen in a field - do ~14 fields + first Honey/Quest/Battle/Playtime badges. Goo Hotshot opens Gummy Bear's Lair."),
 			ab.Switch("Farm Badges", "badges", false),
 			ab.Dropdown(
 				"Allowed Badges",
@@ -9131,7 +9174,11 @@ ab.Switch("Farm Honey Tokens", "honey_tokens", false),
 
 ab.Folder("Farm Settings", {
 			ab.Switch("Auto Gummy Star", "gummy_star", true),
+			ab.Label("Auto Gummy Star is ON by default. It does not use gumdrops to summon Gummy Star - it only reacts while Gummy Star Aura is up."),
+			ab.Label("Gummy Star needs gumdrop use (guide: 2% a gumdrop, by the 75th). Atlas spends no gumdrops for it; Materials switches can, if you turned them on."),
 			ab.Label("Gummy: tap Check Stars in Guiding Star Settings.", "stars_gummy"),
+			ab.Label("", "stars_gummy2"),
+			ab.Label("", "stars_gummy3"),
 
 ab.Switch("Farm Blooms", "blooms", false, { Settings = "blooms_open" }),
 			ab.Switch("Farm Petals", "petals", true, { Settings = "petals_open" }),
@@ -9140,6 +9187,8 @@ ab.Switch("Farm Blooms", "blooms", false, { Settings = "blooms_open" }),
 ab.Switch("Farm Fuzz Bombs", "fuzzbombs", false),
 			ab.Switch("Farm Leaves", "leaves", false),
 			ab.Switch("Farm Marks", "marks", false),
+			ab.Label("Marks tip: stand where your Pollen + Honey marks overlap - they help only while you stand in them."),
+			ab.Label("Other players' marks do not help you (Festive aside). Do not chase far marks off your boost spot."),
 
 ab.Switch("Farm Under Clouds", "clouds", true),
 			ab.Switch("Farm Under Balloons", "balloons", false),
@@ -9159,6 +9208,9 @@ ab.Switch("Auto Line Up X-Flame (When >= 18)", "xflame", false),
 			}),
 
 ab.Switch("Farm Fires", "flames", false),
+		ab.Label("Flames: stand in your own flames for Flame Heat. Farm Fires stands where most tracked flames overlap."),
+		ab.Label("Face Fires only turns you; Refresh Flames faces flames about to fade. Neither walks you into the fire."),
+		ab.Label("X-Flame line-up starts at 18+ flames; the token slider above can raise that bar. It needs Demon Mask flames."),
 			ab.Switch("Farm Precise", "precise", true),
 
 ab.Switch("Farm Precise Mark", "precise_mark", true, {
@@ -9169,13 +9221,25 @@ ab.Switch("Farm Precise Mark", "precise_mark", true, {
 				Indent = true,
 				ShowIf = { Id = "precise" },
 			}),
+			ab.Label("Auto Scorching Star is ON by default. Boost tokens summon it, not Atlas - Atlas stands in flames while the aura is up."),
+			ab.Label("Maximum Scorching Score 0 = no limit. Lower stops flame-standing once the aura score is at/above it. Check your score in game."),
+			ab.Label("Stand In Mark (beta, off by default): with Farm Precise on and Auto Quest off, token/flower farming stays inside your tracked Precise Mark while one is in your field. No mark tracked = normal farming."),
+			ab.Label("Precise Mark helps only while you stand in it (crit + super-crit). Atlas spends/summons nothing for this; Scorching Star still needs boost tokens + the passive. Priority tokens and flames can still pull you out."),
 			ab.Label("Red: tap Check Stars in Guiding Star Settings.", "stars_red"),
+			ab.Label("", "stars_red2"),
+			ab.Label("", "stars_red3"),
 		}, { Enabled_D = true }),
 
 ab.Folder("Blue", {
 			ab.Switch("Auto Pop Star", "pop_star", true),
+			ab.Label("Auto Pop Star is ON by default. Boost tokens summon it, not Atlas - Atlas pops bubbles and waits to convert while the aura is up."),
 			ab.Switch("Farm Bubbles", "bubbles", false),
+		ab.Label("Bubbles last about 4s - pop your own before they fade. Gold bubbles pay more; exact bonus varies, check in game."),
+		ab.Label("Farm Bubbles walks to tracked bubbles. Face Bubbles only turns you toward them - it does not walk to pop them."),
+		ab.Label("Auto Pop Star also pops bubbles while Pop Star Aura / Tidal Surge is up, even if Farm Bubbles is off."),
 		ab.Label("Blue: tap Check Bubbles/Flames/Coconuts in Coconuts & Showers.", "bfcm_blue"),
+		ab.Label("", "bfcm_blue2"),
+		ab.Label("", "bfcm_blue3"),
 		}, { Enabled_D = true }),
 
 ab.Folder("Coconuts & Showers", {
@@ -9186,8 +9250,22 @@ ab.Folder("Coconuts & Showers", {
 
 ab.Switch("Farm Coconuts", "coconuts", true),
 			ab.Switch("Farm Showers", "showers", true),
+		ab.Label("Catching a falling coconut is free - it spends no item. Combo / Coconuts / Showers are ON by default."),
+		ab.Label("Farm Showers catches your star-shower stars, not meteors. Meteor catching is not wired - purple circles are manual."),
+		ab.Label("Combo amount 100 = always chase combo coconuts. Lower it to stop once Coconut Combo stacks reach that number."),
 		ab.Label("Bubbles/flames/coconuts: tap the check below.", "bfcm_status"),
+		ab.Label("", "bfcm_status2"),
+		ab.Label("", "bfcm_status3"),
+		ab.Label("", "bfcm_status4"),
+		ab.Label("", "bfcm_status5"),
+		ab.Label("", "bfcm_status6"),
+		ab.Label("", "bfcm_status7"),
+		ab.Label("", "bfcm_status8"),
+		ab.Label("", "bfcm_status9"),
 		ab.Label("Debug: not checked yet.", "bfcm_debug"),
+		ab.Label("", "bfcm_debug2"),
+		ab.Label("", "bfcm_debug3"),
+		ab.Label("", "bfcm_debug4"),
 		ab.Button("Check Bubbles/Flames/Coconuts (Read Only)", "bfcm_check"),
 		}, { Right = true, Enabled_D = true }),
 	}),
@@ -9195,6 +9273,9 @@ ab.Switch("Farm Coconuts", "coconuts", true),
 ab.NavBar("Convert", {
 		ab.Folder("Convert Settings", {
 			ab.Label("Bag: ?% - converts at your setting", "convert_bag"),
+			ab.Label("Honeyday tip: save big pollen quests + boosts for the x2 weekend (guide: Jan 2-3, check in game)."),
+			ab.Label("Set up nectar/planters/combos before it, farm big during it, convert at your hive. Atlas spends no boosts for you."),
+			ab.Label("Guide dates only: x1.25 now, x2 Jan 2-3 for everyone, exact hours unconfirmed - check the buff in game. Atlas never redeems Honeyday/2x codes; dice/glitter/potion spends stay on your own switches."),
 			ab.Switch("Convert Honey", "convert_honey", true),
 			ab.Slider("Convert Honey At", "convert_honey_at", 1, 100, 100, {
 				Indent = true,
@@ -9233,6 +9314,7 @@ ab.Switch("Stand In Coconut To Convert", "convert_coconut_stand", false),
 				ShowIf = { Id = "convert_coconut_stand" },
 			}),
 
+		ab.Label("Use Coconuts SPENDS Coconut items to convert (only with Stand In Coconut on, at your %). Keep off to save them."),
 		ab.Switch("Instant Convert", "convert_instant", false),
 			ab.Dropdown("Instant Convert Type", "convert_allowed_instants", {
 				"Honey Wreath",
@@ -9240,14 +9322,27 @@ ab.Switch("Stand In Coconut To Convert", "convert_coconut_stand", false),
 				"Ticket Converters",
 				"Whirligig",
 			}, nil, { Multiple = true, Width = 250, ShowIf = { Id = "convert_instant" } }),
+			ab.Label("Instant Convert: only Whirligig is wired, and only on a balloon-convert trip (not normal honey converting) - it SPENDS a Whirligig to teleport to your hive if you are far from it and it is off cooldown. Reset When Converting overrides it. Honey Wreath, Micro Converter and Ticket Converters picks do nothing yet and spend nothing."),
+			ab.Label("Honey Wreath tip (manual, Atlas does not use it): fill your bag first - it turns your whole bag into 8 honey tokens, then cools down 30 min. Honey Mask (+50% Honey From Tokens) makes those tokens pay more, so equip it before you tap the Wreath, not after."),
 
 ab.Switch("Collect Festive Blessing", "convert_festive_gift", false),
+			ab.Label("Festive Blessing (Festive Gift/Sprout): +100% instant conversion, x2 convert rate, up to 5 min. Atlas keeps farming while it is up; the switch above collects nothing yet - grab the token yourself."),
 			ab.Switch("Convert Only When In Field", "convert_field", false),
 			ab.Switch("Reset When Converting", "convert_reset", false),
 		}, { Enabled = true }),
 
 ab.Folder("Balloon Settings", {
+			ab.Label("Balloon Blessing lasts 1 hour: more pollen in the hive balloon = more Capacity + Honey at Hive (max x4 / x2.5). Convert Balloon At = convert when that many blessing minutes are left, or when you have no blessing."),
+			ab.Label("Use Enzymes SPENDS Enzymes while converting the balloon (x1.25 convert rate, 10 min). Keep off to save them. Bag Full converts even with blessing time left; the Bubble Bloat pick waits for near-max bloat first."),
+			ab.Label("Auto Honey Mask wants Honey Mask equipped to convert the balloon and pauses the Default Mask task. The Honey Wreath mask pick is not wired yet - it does nothing."),
+			ab.Label("Tip: farm under your own balloons when you can (Balloon Aura, guide). Convert a full hive balloon to refresh Blessing - do not park a huge balloon, it shrinks fast (guide)."),
+			ab.Label("Balloon switches here never auto-use colored balloons, Glitter or Marshmallow Bees. Smoothies only spend via your Auto Materials picks."),
 			ab.Label("Balloon: tap Check Sprouts/Night in Sprouts & Puffs.", "s87_balloon"),
+			ab.Label("", "s87_balloon2"),
+			ab.Label("", "s87_balloon3"),
+			ab.Label("", "s87_balloon4"),
+			ab.Label("", "s87_balloon5"),
+			ab.Label("", "s87_balloon6"),
 			ab.Switch("Convert Hive Balloon", "convert_balloon", false),
 			ab.Slider("Convert Balloon At (blessing minutes)", "convert_balloon_at", 5, 55, 30),
 			ab.Switch("Use Enzymes For Converting Balloon", "convert_enzymes", false),
@@ -9273,6 +9368,9 @@ ab.Dropdown("Default Mask", "convert_default_mask", {
 		}, { Right = true, Enabled_D = true }),
 
 ab.Folder("Beesmas Settings", {
+			ab.Label("Cool Breeze + Snowflake both SPEND Snowflakes (Beesmas only, also event currency). Maintain Cool Breeze re-uses one whenever the buff drops while converting - it can spend many. Keep off to save them."),
+			ab.Label("Use Snowflake: in a field at your bag %, with no Cool Breeze up, Atlas uses 1 Snowflake (x1.25 Capacity + convert/pollen buff, stacks to 15 min). Only turn on what you can spare."),
+			ab.Label("Save Snowflakes first (guide): Bee Bear Catalog star stickers + Star Treat were 10,000 Snowflakes each, one-time buys - check the catalog price in game before burning Snowflakes on convert buffs."),
 			ab.Switch("Maintain Cool Breeze When Converting", "convert_cool_breeze", false),
 			ab.Switch("Use Snowflake To Convert", "convert_snowflake", false),
 			ab.Slider("Use Snowflake At", "convert_snowflake_at", 1, 100, 95, {
@@ -9284,8 +9382,26 @@ ab.Folder("Beesmas Settings", {
 
 ab.NavBar("Sprouts & Puffs", {
 		ab.Folder("Sprout Settings", {
+			ab.Label("Sprouts pop when you collect pollen in their field. No pollen for 5 min and the sprout despawns. Rarity/field picks below are skip lists: ticked = Atlas skips it."),
+			ab.Label("Auto Plant spends 1 Magic Bean per sprout, up to Amount To Plant (max 999). Day + Night both ON = plant any time. Night planting mostly gives Moon Sprouts."),
+			ab.Label("Collect Tokens only controls sprouts Atlas planted. Natural sprouts are always looted. Amount Left counts down as beans are spent."),
+			ab.Label("Tip: a sprout in your quest/boost field is free progress - stay. A far high-rarity sprout you cannot dent is a token trip only. The real counter in game wins; Atlas shows no pollen range."),
+			ab.Label("Night is short (guide 2m35s): be in Rose/Cactus/Pineapple/Spider/Strawberry/Bamboo when it falls or skip it. No night countdown - guides disagree. This check never plants beans or spends Night Bells."),
 			ab.Label("Sprouts/night: tap Check Sprouts/Night.", "s87_status"),
+			ab.Label("", "s87_status2"),
+			ab.Label("", "s87_status3"),
+			ab.Label("", "s87_status4"),
+			ab.Label("", "s87_status5"),
+			ab.Label("", "s87_status6"),
+			ab.Label("", "s87_status7"),
+			ab.Label("", "s87_status8"),
+			ab.Label("", "s87_status9"),
+			ab.Label("", "s87_status10"),
 			ab.Label("Debug: not checked yet.", "s87_debug"),
+			ab.Label("", "s87_debug2"),
+			ab.Label("", "s87_debug3"),
+			ab.Label("", "s87_debug4"),
+			ab.Label("", "s87_debug5"),
 			ab.Button("Check Sprouts/Night/Balloons/Wealth (Read Only)", "s87_check"),
 			ab.Switch("Farm Sprouts", "sprouts_enabled", false),
 			ab.Dropdown(
@@ -9317,8 +9433,26 @@ ab.Switch("Auto Plant Sprouts", "sprouts_plant", false),
 		}, { Enabled = true }),
 
 ab.Folder("Puffshrooms", {
+			ab.Label("Farm Puffshrooms is not wired yet - level, rarity, field and blessing picks do nothing yet."),
+			ab.Label("Puffs spawn at :15 and :45 in a random field, last 5 min. Collect pollen by them to pop. Rare+ gives a blessing."),
+			ab.Label("Puff tip: Rare L5+, Epic L8+, Legendary L10+, Mythic L12+ can spawn. New field = level up, visited field = level down."),
+			ab.Label("Puff loot is yours only, based on how much you help, and fades with a daily cap. Spores spread puffs to other fields; a planter at 95% (brown smoke) can spawn one when harvested."),
+		ab.Label("Beta prep: Check lists puff-named things Atlas sees (read only). No puff routing until proven in game - screenshot at :15/:45."),
 			ab.Label("Puffs: tap Check Puffs + Baby Love.", "puffs_status"),
+			ab.Label("", "puffs_status2"),
+			ab.Label("", "puffs_status3"),
+			ab.Label("", "puffs_status4"),
+			ab.Label("", "puffs_status5"),
+			ab.Label("", "puffs_status6"),
+		ab.Label("", "puffs_status7"),
+		ab.Label("", "puffs_status8"),
+		ab.Label("", "puffs_status9"),
+		ab.Label("", "puffs_status10"),
+		ab.Label("", "puffs_status11"),
+		ab.Label("", "puffs_status12"),
 			ab.Label("Debug: not checked yet.", "puffs_debug"),
+			ab.Label("", "puffs_debug2"),
+			ab.Label("", "puffs_debug3"),
 			ab.Button("Check Puffs + Baby Love (Read Only)", "puffs_babylove_check"),
 			ab.Switch("Farm Puffshrooms", "puffs_enabled", false),
 			ab.Switch("High Level Priority", "puffs_high_lvl_priority", false),
@@ -9381,29 +9515,45 @@ ab.Switch("Auto Star Saw", "starsaw", false),
 			"Stick Bug",
 			"Stump Snail",
 		}, nil, { Multiple = true, Indent = true, ShowIf = { Id = "starsaw" } }),
+		ab.Label("Auto Star Saw spends Stingers: only Mondo Chick + Stump Snail whitelist picks are wired. Other whitelist picks do nothing yet."),
+		ab.Label("Star Saw needs the SSA passive + 3 Stingers used (3rd refunded, guide). Keep Auto Star Saw off to save Stingers."),
 		ab.Label("Star Saw: tap Check Stars in Farming.", "stars_saw"),
+		ab.Label("", "stars_saw2"),
+		ab.Label("", "stars_saw3"),
 	}, { Enabled = true }),
 
 ab.Folder("Boss Timers", {
+		ab.Label("Atlas does not track these yet - the in-game timer is the truth. Respawn after defeat (guide):"),
 		ab.Label"Commando Chick: back in 30m",
 		ab.Label"King Beetle: back in 1 day",
 		ab.Label"Coconut Crab: back in 36h",
 		ab.Label"Tunnel Bear: back in 2 days",
 		ab.Label"Stump Snail: back in 4 days",
+		ab.Label("Gifted Vicious Bee cuts respawns by about 15% (guide). Longest first: Snail, Tunnel, Crab."),
 	}, { Right = true, Enabled_D = true }),
 
 ab.Folder("Bosses", {
+		ab.Label("Wait / Farm Baby Love are not wired yet - grab the token yourself. Baby Love = x2 pollen for 30s (Baby Bee / Gifted Tadpole)."),
 		ab.Switch("Wait For Baby Love", "baby_love", false),
 		ab.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true }),
 		ab.Label("Baby Love: tap Check Puffs + Baby Love in Sprouts & Puffs.", "baby_love_status"),
+		ab.Label("", "baby_love_status2"),
+		ab.Label("", "baby_love_status3"),
+		ab.Label("Wired: Farming > Tokens > Farm Digital Smiley > Baby love gate - without the buff, smiley tokens are left unless expiring."),
+		ab.Label("Auto Kill Tunnel Bear / King Beetle + Auto Amulet are not wired yet - fight them yourself. King Beetle amulet is a 1-in-7 drop."),
 		ab.Switch("Auto Kill Tunnel Bear", "tunnel_bear", false),
 		ab.Switch("Auto Kill King Beetle", "king_beetle", false),
 		ab.Switch("Auto King Beetle Amulet", "amulet_kb", false),
 		ab.Switch("Auto Keep Old", "amulet_kb_old", false),
 		ab.Button("Configure Amulet", "amulet_kb_open"),
+		ab.Label("Star Amulet (Star Hall): needs gifted bee types found + lots of honey. Higher tier = more capacity. Diamond and Supreme can add a Star Passive."),
+		ab.Label("Moon Amulet: spend 100 Moon Charms at the generator. Guide: making it again adds more capacity. It also lets you walk moon platforms at night."),
+		ab.Label("Any amulet: keep old or take new cannot be undone. Compare stats first - Atlas never chooses for you."),
 	}),
 
 ab.Folder("Monsters", {
+		ab.Label("Auto Kill Ladybug / Rhino / Spider / Mantis / Scorpion / Werewolf are not wired yet - fight them yourself. Auto Avoid Mobs and Auto Kill Aphid do work."),
+		ab.Label("Respawns: Ladybug/Rhino 5m, Mantis/Scorpion 20m, Spider 30m, Werewolf 1h (Cactus/Pumpkin/Pine Tree)."),
 		ab.Switch("Auto Avoid Mobs", "avoid_mobs", true),
 		ab.Switch("Auto Kill Aphid", "aphid", true),
 		ab.Switch("Auto Kill Ladybug", "ladybug", false),
@@ -9415,6 +9565,8 @@ ab.Folder("Monsters", {
 	}),
 
 ab.Folder("Vicious Bee", {
+		ab.Label("Auto kill is not wired yet - Atlas only keeps its distance and loots the thorn. Daily/gifted/level picks do nothing yet."),
+		ab.Label("Rogue Vicious drops Stingers (250 for the bee). First kill each day gives bonus Stingers."),
 		ab.Switch("Auto Kill Vicious Bee", "vicious", false),
 		ab.Switch("Daily Reward Only", "vicious_daily", false, { Indent = true }),
 		ab.Switch("Gifted Vicious Only", "vicious_gifted", false, { Indent = true }),
@@ -9424,6 +9576,7 @@ ab.Folder("Vicious Bee", {
 	}),
 
 ab.Folder("Windy Bee", {
+		ab.Label("Auto kill is not wired yet - level, degraded-loot, daily-kill and vial picks do nothing yet."),
 		ab.Switch("Auto Kill Windy Bee", "windy", false),
 		ab.Slider("Min Level", "windy_min", 1, 25, 1),
 		ab.Slider("Max Level", "windy_max", 1, 25, 25),
@@ -9434,11 +9587,16 @@ ab.Folder("Windy Bee", {
 	}, { Right = true }),
 
 ab.Folder("Coconut Crab", {
+		ab.Label("Auto kill and Auto Oil are not wired yet - Atlas will not start this fight for you."),
+		ab.Label("Lvl 12, 250k HP, Coconut Field. 2 hours to kill, respawns in 36h. Faster kill = better loot."),
 		ab.Switch("Auto Kill Coconut Crab", "crab", false),
 		ab.Switch("Auto Oil", "crab_oil", false),
 	}),
 
 ab.Folder("Mondo Chick", {
+		ab.Label("Auto kill is not wired yet - Atlas only keeps its distance (Stingers/Star Saw still work if whitelisted)."),
+		ab.Label("Spawns on the hour in Mountain Top, leaves after 15 min. Faster kill = better blessing. Bees lvl 8+ hit best."),
+		ab.Label("Collect Loot / Kill Time / Prepare picks do nothing yet - loot and prep stay manual."),
 		ab.Switch("Auto Kill Mondo Chick", "mondo", false),
 		ab.Switch("Collect Mondo Chick Loot", "mondo_loot", false),
 		ab.Slider("Time To Kill Mondo Chick At (minutes)", "mondo_time", 1, 15, 15),
@@ -9447,6 +9605,7 @@ ab.Folder("Mondo Chick", {
 	}),
 
 ab.Folder("Stump Snail", {
+		ab.Label("Train Stump Snail + Auto Shell Amulet are not wired yet - Atlas only keeps its distance in Stump Field. Shell Amulet always drops; better tiers need more defeats."),
 		ab.Switch("Train Stump Snail", "snail", false),
 		ab.Switch("Auto Shell Amulet", "amulet_snail", false),
 		ab.Switch("Auto Keep Old", "amulet_snail_old", false),
@@ -9454,6 +9613,7 @@ ab.Folder("Stump Snail", {
 	}, { Right = true }),
 
 ab.Folder("Ant Challenge", {
+		ab.Label("Auto Ant Challenge / Buy Pass / Ant Amulet are not wired yet - Atlas buys no passes. Ant Amulet always drops; tier follows score (150+ = Supreme)."),
 		ab.Switch("Auto Ant Challenge", "ant", false),
 		ab.Switch("Auto Buy Ant Pass", "ant_buy_pass", false),
 		ab.Switch("Auto Ant Amulet", "amulet_ant", false),
@@ -9462,6 +9622,8 @@ ab.Folder("Ant Challenge", {
 	}, { Right = true }),
 
 ab.Folder("Beesmas", {
+		ab.Label("Auto Snowbear / Robo Party are not wired yet - these picks do nothing yet."),
+		ab.Label("Snowbear: Spider Field, melts in 60s, summoner cooldown about 1h30 (guide). Atlas never summons Snowbear or spawns Robo Party."),
 		ab.Switch("Auto Snowbear", "snowbear", false),
 		ab.Switch("Auto Robo Party", "roboparty", false),
 		ab.Switch("Auto Spawn Robo Party", "roboparty_spawn", false),
@@ -9523,6 +9685,9 @@ ab.Dropdown("Goo Method", "quest_goo_method", {
 			"Passive",
 			"Gumdrops",
 		}, "Gumdrops"),
+	ab.Label("Goo Method starts on Gumdrops: on a Goo quest Atlas uses about 1 gumdrop every 3 seconds. Pick Passive above to spend none."),
+	ab.Label("Goo tip: farm the middle of a big goo puddle - bigger puddles pay more bonus honey per pollen."),
+	ab.Label("Gumdrops also craft Glue and buy Gummy Bee. Passive Goo Method spends none - check your count first."),
 
 ab.Switch("Do Xmas Quests", "quest_xmas", false, { ShowIf = { Id = ad } }),
 		ab.Switch("Prioritise Xmas Quests", "quest_xmas_prio", false, { ShowIf = { Id = ad } }),
@@ -9532,14 +9697,17 @@ ab.Switch("Do Xmas Quests", "quest_xmas", false, { ShowIf = { Id = ad } }),
 		ab.Switch("Farm Ants", "quest_ants", false, { Tooltip = "This uses the settings in Combat > Ant Challenge" }),
 		ab.Switch("Farm Rage Tokens", "quest_rage_tokens", true),
 		ab.Switch("Farm Puffshrooms", "quest_puffs", true),
+		ab.Label("Puff quest objectives are parked for now: they will not block other quests, and Atlas will not farm puffs yet."),
 		ab.Switch("Farm Petals", "quest_petals", false),
 		ab.Switch("Farm Near Blooms", "quest_near_blooms", false, { Indent = true, ShowIf = { Id = "quest_petals" } }),
 		ab.Switch("Do Duped Tokens", "quest_duped_tokens", false),
 		ab.Switch("Do Wind Shrine", "quest_windshrine", false),
+		ab.Label("Do Wind Shrine only lists donate quests - Atlas donates nothing. Donate yourself at the shrine."),
 		ab.Switch("Do Memory Match", "quest_memory_match", true),
 		ab.Switch("Share Jelly Beans", "quest_share_beans", false),
 		ab.Switch("Craft Items", "quest_craft", false),
 		ab.Switch("Use Items", "quest_items", false),
+		ab.Label("Use Items only lists item quests - Atlas uses no items for them. Use the item yourself."),
 		ab.Switch("Use Toys", "quest_toys", false),
 		ab.Switch("Use Tools", "quest_tools", false),
 
@@ -9562,14 +9730,33 @@ ab.Switch("Prioritise Bears (Not Wired Yet)", "quest_bear_priority", false),
 		ab.Button("Configure Bear Priority", "quest_bear_priority_open"),
 		ab.Switch("Use My Quest Order (Beta)", "quest_priority_order", false),
 		ab.TextBox("Quest Order (Comma Separated)", "quest_priority_order_list", nil, { ShowIf = { Id = "quest_priority_order" } }),
+		ab.Label("Example: Spirit Bear, Black Bear, Vicious"),
 		ab.Switch("Alert Me For Prioritised Spawns (Beta)", "quest_interrupt_notify", false, { ShowIf = { Id = "quest_priority_order" } }),
 		ab.Switch("Cancel Current Task For It (Not Wired Yet)", "quest_interrupt_cancel", false, { Indent = true, ShowIf = { Id = "quest_interrupt_notify" } }),
 		ab.Label("Quest interrupt: off. Turn on My Quest Order + alerts to watch for spawns.", "quest_interrupt_status"),
+		ab.Label("", "quest_interrupt_status2"),
+		ab.Label("", "quest_interrupt_status3"),
+		ab.Label("", "quest_interrupt_status4"),
 	}, { Right = true, Enabled_D = true }),
 
 ab.Folder("Beesmas Quest Check", {
 	ab.Label("Beesmas quests: tap Check Beesmas Quests.", "beesmas_quest_status"),
+	ab.Label("", "beesmas_quest_status2"),
+	ab.Label("", "beesmas_quest_status3"),
+	ab.Label("", "beesmas_quest_status4"),
+	ab.Label("", "beesmas_quest_status5"),
+	ab.Label("", "beesmas_quest_status6"),
+	ab.Label("", "beesmas_quest_status7"),
+	ab.Label("", "beesmas_quest_status8"),
+	ab.Label("", "beesmas_quest_status9"),
 	ab.Label("Debug: not checked yet.", "beesmas_quest_debug"),
+	ab.Label("", "beesmas_quest_debug2"),
+	ab.Label("", "beesmas_quest_debug3"),
+	ab.Label("", "beesmas_quest_debug4"),
+	ab.Label("", "beesmas_quest_debug5"),
+	ab.Label("", "beesmas_quest_debug6"),
+	ab.Label("", "beesmas_quest_debug7"),
+	ab.Label("", "beesmas_quest_debug8"),
 	ab.Button("Check Beesmas Quests (Read Only)", "beesmas_quest_check"),
 	ab.Label"Groups: Field / Big / Wait / Parked.",
 	ab.Label"Never spends snowflakes or gingerbread.",
@@ -9595,6 +9782,9 @@ ab.Folder("Repeatable Quest Toggles", {
 		ab.Switch("Auto Riley Bee", "quest_rileybee", false),
 		ab.Switch("Auto Honey Bee", "quest_honeybee", false),
 		ab.Switch("Auto Polar Bear", "quest_polarbear", false),
+		ab.Label("Brown Bear: new quest 1 hour after you take one, always pays Royal Jelly + a Ticket. Black Bear repeats start only after his Mythic Egg quests, also 1 per hour."),
+		ab.Label("Polar Bear pays Polar Power (more bee energy). Honey Bee wants Honey Tokens and pays x2 convert for 30 min - claim it when you are ready to boost."),
+		ab.Label("Bucko and Riley need a Translator first (Science Bear quests 21, 26, 31). Honey Bee needs none. Atlas cannot unlock them for you."),
 	}),
 
 ab.Folder("Feed Settings", {
@@ -9602,6 +9792,10 @@ ab.Folder("Feed Settings", {
 		ab.Switch("Level Up Bees", "quest_level_bees", false),
 		ab.Switch("Purchase Treats (Not Wired Yet)", "quest_treats", false),
 		ab.Switch("Use Royal Jelly", "quest_rj", false),
+		ab.Label("Level Up / Use Royal Jelly only list those quests - Atlas feeds no treats and spends no jelly. Level bees yourself (treats = bond)."),
+		ab.Label("Bond guide: a bee's favorite treat gives double bond. Gifted from favorite treats is super rare - do not count on it."),
+		ab.Label("Star Treat = guaranteed Gifted (+1,000 bond). Atomic Treat = guaranteed mutation. Save both for a bee you will keep."),
+		ab.Label("Treat Shop (by Mother Bear): treats start 100 honey, +100 each buy, cap 10,000 honey. Atlas buys none."),
 
 ab.Dropdown("Allowed Bees To RJ (Not Wired Yet)", "quest_rj_bee_bl", {
 			"BasicBee",
@@ -9837,16 +10031,37 @@ return ab.Tab("Toys", "rbxassetid://10747361919", {
 			ab.Switch("Auto Toys", "toys_enabled", false),
 			ab.Label("Next toy: turn on Auto Toys to see", "next_toy"),
 			ab.Label("Toys+Drives: tap Check Toys + Drives.", "toys_drives_status"),
+			ab.Label("", "toys_drives_status2"),
+			ab.Label("", "toys_drives_status3"),
+			ab.Label("", "toys_drives_status4"),
+			ab.Label("", "toys_drives_status5"),
+			ab.Label("", "toys_drives_status6"),
 			ab.Label("Debug: not checked yet.", "toys_drives_debug"),
+			ab.Label("", "toys_drives_debug2"),
+			ab.Label("", "toys_drives_debug3"),
+			ab.Label("", "toys_drives_debug4"),
 			ab.Button("Check Toys + Drives (Read Only)", "toys_drives_check"),
 			ab.Switch("Auto Honeystorm", "honeystorm", false),
 			ab.Switch("Auto Wealth Clock", "wealth_clock", false),
+			ab.Label("Wealth Clock: every 1h in game, needs 5 bee types found. +1% honey per pollen each use (max +5%) and 1-5 Tickets. Leaving resets the timer."),
+			ab.Label("Short session under 1h earns nothing from Wealth Clock (guide) - claim hourly on long sessions, batch with dispensers. The read-only check never claims it."),
 			ab.Label("Wealth: tap Check Sprouts/Night in Sprouts & Puffs.", "s87_wealth"),
+			ab.Label("", "s87_wealth2"),
+			ab.Label("", "s87_wealth3"),
+			ab.Label("", "s87_wealth4"),
+			ab.Label("", "s87_wealth5"),
+			ab.Label("", "s87_wealth6"),
 			ab.Switch("Auto Sprout Summoner", "sprout_summoner", false),
+			ab.Label("Warning: with Auto Toys, Auto Sprout Summoner can summon a Legendary sprout and spend its long cooldown (guide 16h, needs all 8 Legendary types found). Keep off to save it."),
 			ab.Switch("Auto Meteor Shower", "meteor", false, { Cannon = true }),
+		ab.Label("Warning: with Auto Toys + red cannon, this can summon Mythic Meteor Shower and spend its 22h cooldown."),
+		ab.Label("Summoning needs 3 Mythic bee types discovered. Atlas does not catch meteors yet - stand in purple circles yourself."),
 		}, { Enabled = true }),
 
 ab.Folder("Dispensers", {
+			ab.Label("Dispensers need Auto Toys ON too. Blueberry/Strawberry/Coconut: 4h. Honey/Treat: 1h. Ant Pass: 2h. Robo Pass/Royal Jelly/Glue: 22h."),
+			ab.Label("Blueberry, Honey, Strawberry, Treat need the BSS group. Royal Jelly also needs red cannon on. Locked ones are skipped, not forced."),
+			ab.Label("Glue needs Goo Hotshot badge + Gumdrops on you. Coconut needs 35 bees and is skipped while Coconut Crab is ready."),
 			ab.Switch("Auto Blueberry Dispenser", "dispenser_blueberry", false, { Group = true }),
 			ab.Switch("Auto Honey Dispenser", "dispenser_honey", false, { Group = true }),
 			ab.Switch("Auto Strawberry Dispenser", "dispenser_strawberry", false, { Group = true }),
@@ -9875,6 +10090,9 @@ ab.Folder("Beesmas", {
 		}, { Right = true }),
 
 ab.Folder("Memory Match", {
+			ab.Label("Each play spends honey: Basic 25k (2h cooldown), Mega 500k (4h), Extreme 25M (8h). Night is night-only, 8h. Winter spends Snowflakes. Only turn on what you can afford."),
+			ab.Label("Bee gates: Basic 10 bees, Mega 15, Night 30, Extreme 35. Locked games are skipped, not forced. More badge ranks = more chances per game."),
+			ab.Label("Blacklist = items Atlas will never pair. Everything else it pairs when it finds both cards. Chances are limited, so rare pairs can still miss."),
 			ab.Switch("Auto Memory Match", "memorymatch_basic", false),
 			ab.Switch("Auto Mega Memory Match", "memorymatch_mega", false),
 			ab.Switch("Auto Night Memory Match", "memorymatch_night", false),
@@ -9884,6 +10102,8 @@ ab.Folder("Memory Match", {
 		}),
 
 ab.Folder("Gummy Beacon", {
+			ab.Label("Auto Gummy Beacon is not wired yet - place/activate it yourself. Atlas spends no gumdrops here."),
+		ab.Label("Gummy Siege tip: 5 random fields, 1 min each, goo + gumdrop tokens. Atlas does not start it - activate the beacon yourself."),
 			ab.Switch("Auto Gummy Beacon", "gummy_beacon", false),
 			ab.Switch("Auto Activate", "gummy_beacon_activate", false),
 			ab.Dropdown("Allowed Fields", "gummy_beacon_fields_bl", nil, {}, {
@@ -9896,6 +10116,10 @@ ab.Folder("Gummy Beacon", {
 	}),
 	ab.NavBar("Field Boosts", {
 		ab.Folder("Boosters", {
+			ab.Label("Auto Boosters is not wired yet - Atlas will not use dice/glitter or hit boosters. Wanted + Allowed Fields still feed Follow/Stay In Field Boost."),
+			ab.Label("Field boost: +100% per stack, max x4, 15 min. Free boosters reset every 45 min - save dice/glitter for big boosts."),
+		ab.Label("Live picks: Wanted = Stay In Field guard level only. Allowed Fields = fields Follow Field Boost may use. Minimum/Require/Allowed Boosters/Dice time do nothing yet."),
+		ab.Label("Boost tip (guide): Glitter = your field, dice = random fields, new die replaces last dice boost. Ant Field cannot be boosted. Save for Honeyday - Atlas uses none."),
 			ab.Switch("Auto Boosters", "boosters_enabled", false),
 			ab.Switch(
 				"Require Field Booster",
@@ -9926,6 +10150,8 @@ ab.Slider("Minimum Field Boost To Farm", "boosters_min", 1, 4, 1),
 		}, { Enabled = true }),
 
 ab.Folder("Wind Shrine", {
+			ab.Label("Auto Wind Shrine / Farm Winds / Check Favour are not wired yet - donate yourself (1h cooldown, 35-bee gate). Atlas donates nothing."),
+			ab.Label("Favour tip: donate a Spirit Petal once first, then Cloud Vials (+5,000 favour each) can roll Windy Bee. Ticket +200, Stinger +250, Gumdrops +25."),
 			ab.Switch("Auto Wind Shrine", "windshrine", false),
 			ab.Switch("Farm Winds", "winds_farm", false),
 			ab.Dropdown(
@@ -9942,8 +10168,26 @@ ab.Folder("Wind Shrine", {
 	}),
 	ab.NavBar("Items", {
 		ab.Folder("Stickers", {
+			ab.Label("Auto Sticker Stacker / Discard are not wired yet - stack or discard yourself. Configure only saves picks; they spend no stickers/tickets. Printer below can spend an egg."),
+			ab.Label("Tickets: save for Tabby or Photon Bee (500), then Star Treat (1000). Gold Egg (100) is usually a bad deal."),
+			ab.Label("Ticket Tent prices are fixed - Atlas never buys there for you. Check the tent yourself before spending."),
 		ab.Label("Items check: tap Check Tickets + Printer.", "items_status"),
+		ab.Label("", "items_status2"),
+		ab.Label("", "items_status3"),
+		ab.Label("", "items_status4"),
+		ab.Label("", "items_status5"),
+		ab.Label("", "items_status6"),
+		ab.Label("", "items_status7"),
+		ab.Label("", "items_status8"),
+		ab.Label("", "items_status9"),
+		ab.Label("", "items_status10"),
+		ab.Label("", "items_status11"),
+		ab.Label("", "items_status12"),
 		ab.Label("Debug: not checked yet.", "items_debug"),
+		ab.Label("", "items_debug2"),
+		ab.Label("", "items_debug3"),
+		ab.Label("", "items_debug4"),
+		ab.Label("", "items_debug5"),
 		ab.Button("Check Tickets + Printer (Read Only)", "items_check"),
 			ab.Switch("Auto Sticker Stacker", "stacker", false),
 			ab.Switch("Use Tickets If No Sticker", "stacker_tickets", true),
@@ -9954,6 +10198,7 @@ ab.Switch("Auto Discard Stickers", "stacker_discard", false, {
 			}),
 			ab.Button("Configure Stickers", "sticker_discard_open"),
 
+			ab.Label("Auto Sticker Printer IS wired with Auto Toys ON: it spends your cheapest picked egg below first (1h cooldown). No picked egg owned = it spends nothing. Only pick eggs you can lose."),
 ab.Switch("Auto Sticker Printer", "printer", false),
 			ab.Dropdown("Egg Types", "printer_eggs", {
 				"Basic Egg",
@@ -9970,6 +10215,7 @@ ab.Switch("Auto Sticker Printer", "printer", false),
 		}, { Enabled = true }),
 
 ab.Folder("Dapper Bear Shop", {
+			ab.Label("Auto Buy / Delete / Real Potential / Wax Predictor are not wired yet - buy, delete and wax yourself. Atlas spends no tickets or wax here."),
 			ab.Switch("Auto Buy Beequips", "dapper", false),
 			ab.Slider("Allowed Slots", "dapper_slots", 1, 5, 5),
 			ab.Button("Beequips To Buy", "bqs_buy_open"),
@@ -9997,8 +10243,26 @@ ab.NavBar("Crafting", {
 			ab.Switch("Farm Materials", "matfarm_enabled", false),
 			ab.Button("Pick Materials (Pictures)", "matfarm_open"),
 			ab.Label("Material plan: tap Check Crafting Now.", "matfarm_status"),
+			ab.Label("", "matfarm_status2"),
+			ab.Label("", "matfarm_status3"),
+			ab.Label("", "matfarm_status4"),
+			ab.Label("", "matfarm_status5"),
+			ab.Label("", "matfarm_status6"),
+			ab.Label("", "matfarm_status7"),
+			ab.Label("", "matfarm_status8"),
+			ab.Label("", "matfarm_status9"),
+		ab.Label("", "matfarm_status10"),
+		ab.Label("", "matfarm_status11"),
+		ab.Label("", "matfarm_status12"),
 			ab.Label("Queue: empty. Tap Pick Materials.", "matfarm_queue"),
+			ab.Label("", "matfarm_queue2"),
+			ab.Label("", "matfarm_queue3"),
 			ab.Label("Debug: not checked yet.", "matfarm_debug"),
+			ab.Label("", "matfarm_debug2"),
+		ab.Label("", "matfarm_debug3"),
+		ab.Label("", "matfarm_debug4"),
+		ab.Label("", "matfarm_debug5"),
+		ab.Label("", "matfarm_debug6"),
 			ab.Button("Check Crafting Now", "matfarm_check"),
 			ab.Dropdown("Material Target", "matfarm_target", {
 				"Glue", "Oil", "Enzymes", "Red Extract", "Blue Extract",
@@ -10021,6 +10285,7 @@ ab.NavBar("Crafting", {
 		}, { Enabled = true }),
 
 ab.Folder("Nectar Condenser", {
+			ab.Label("Auto Nectar Condenser is not wired yet - condense yourself: 12h nectar = 1 vial (4h), 35-bee gate. Atlas condenses nothing."),
 			ab.Switch("Auto Nectar Condenser", "condenser", false),
 			ab.Dropdown("Nectars", "condenser_nectars", {
 				"Comforting",
@@ -10041,7 +10306,10 @@ const ac = a.i()
 return ab.Tab("RBC", "rbxassetid://113324128574355", {
 	ab.Folder("Robo Bear Challenge", {
 		ab.Label("RBC check: tap Check RBC Now.", "rbc_status"),
+		ab.Label("", "rbc_status2"),
+		ab.Label("", "rbc_status3"),
 		ab.Label("Debug: not checked yet.", "rbc_debug"),
+		ab.Label("", "rbc_debug2"),
 		ab.Button("Check RBC Now (Read Only)", "rbc_check"),
 		ab.Label"Read only check: Atlas will not start RBC, pick quests/bees/upgrades, reroll, or buy a Robo Pass from it. Starting spends 1 Robo Pass.",
 		ab.Label"Auto RBC is not wired yet - start and play RBC yourself. The check above is read only and spends no Robo Pass or Cogs.",
@@ -10062,6 +10330,8 @@ return ab.Tab("RBC", "rbxassetid://113324128574355", {
 		ab.Label"Drives cost Cogs + honey and get pricier each buy. Glitched also needs Gold Cog Amulet + 5 Blue/Red/White Drives.",
 		ab.Label"Digital Bee needs Diamond Cog Amulet + 5 of each Drive. Using a Drive in RBC with Digital active upgrades it for good.",
 		ab.Label("Drives: tap Toys > Check Toys + Drives.", "drives_status"),
+		ab.Label("", "drives_status2"),
+		ab.Label("", "drives_status3"),
 		ab.Switch("Quit When Reached Round", "rbc_quit_at_round", false),
 		ab.Switch(
 			"Disable RBC When Reached Round",
@@ -10394,11 +10664,24 @@ a.aU(),
 		ab.Label("No rune? Random runes spawn hourly,"),
 		ab.Label("gone in 15m (guide)."),
 		ab.Label("Permanent runes need Hive Combo badge:"),
+		ab.Label("Cadet Bamboo, Hotshot Sunflower, Ace Rose."),
 		ab.Label("Rune Shard starts one, no badge/combo."),
 		ab.Label("Manual only - Atlas spends none."),
 		ab.Label("Anomaly: tap Check Rune Now.", "anomaly_status"),
+		ab.Label("", "anomaly_status2"),
+		ab.Label("", "anomaly_status3"),
 		ab.Label("Debug: not checked yet.", "anomaly_debug"),
+		ab.Label("", "anomaly_debug2"),
+		ab.Label("", "anomaly_debug3"),
+		ab.Label("", "anomaly_debug4"),
+		ab.Label("", "anomaly_debug5"),
+		ab.Label("", "anomaly_debug6"),
+		ab.Label("", "anomaly_debug7"),
+		ab.Label("", "anomaly_debug8"),
 		ab.Label("Shard/Loot: manual plan only.", "anomaly_plan"),
+		ab.Label("", "anomaly_plan2"),
+		ab.Label("", "anomaly_plan3"),
+		ab.Label("", "anomaly_plan4"),
 		ab.Button("Check Rune Now", "anomaly_check"),
 		ab.Slider("Priority", "anomalies_priority", 1, 20, 5),
 		ab.Switch("Sunflower Beams", "anomaly_sunflower", true),
@@ -10431,7 +10714,19 @@ a.aU(),
 		ab.TextBox("Max Jellies 0=All (Plan Only)", "hive_combo_rj_max", nil, { Number = true }),
 		ab.Switch("Confirm First (Plan Only)", "hive_combo_confirm", true),
 		ab.Label("RJ plan: tap Check RJ Plan.", "hive_combo_rj_status"),
+		ab.Label("", "hive_combo_rj_status2"),
+		ab.Label("", "hive_combo_rj_status3"),
+		ab.Label("", "hive_combo_rj_status4"),
 		ab.Label("Debug: not checked yet.", "hive_combo_rj_debug"),
+		ab.Label("", "hive_combo_rj_debug2"),
+		ab.Label("", "hive_combo_rj_debug3"),
+		ab.Label("", "hive_combo_rj_debug4"),
+		ab.Label("", "hive_combo_rj_debug5"),
+		ab.Label("", "hive_combo_rj_debug6"),
+		ab.Label("", "hive_combo_rj_debug7"),
+		ab.Label("", "hive_combo_rj_debug8"),
+		ab.Label("", "hive_combo_rj_debug9"),
+		ab.Label("", "hive_combo_rj_debug10"),
 		ab.Button("Check RJ Plan (No Spend)", "hive_combo_rj_check"),
 		ab.Switch("Stop On Gifted (Future RJ)", "hive_combo_stop_gifted", true),
 		ab.Switch("Stop On Mythic (Future RJ)", "hive_combo_stop_mythic", true),
@@ -10447,8 +10742,21 @@ a.aU(),
 		ab.Label("Collect/dig: Not Wired Yet."),
 		ab.Label("Check = proof scan only."),
 		ab.Label("Stickers: tap Check Stickers Now.", "sticker_finder_status"),
+		ab.Label("", "sticker_finder_status2"),
+		ab.Label("", "sticker_finder_status3"),
+		ab.Label("", "sticker_finder_status4"),
+		ab.Label("", "sticker_finder_status5"),
+		ab.Label("", "sticker_finder_status6"),
 		ab.Label("Nearest: none checked yet.", "sticker_finder_nearest"),
+		ab.Label("", "sticker_finder_nearest2"),
 		ab.Label("Debug: not checked yet.", "sticker_finder_debug"),
+		ab.Label("", "sticker_finder_debug2"),
+		ab.Label("", "sticker_finder_debug3"),
+		ab.Label("", "sticker_finder_debug4"),
+		ab.Label("", "sticker_finder_debug5"),
+		ab.Label("", "sticker_finder_debug6"),
+		ab.Label("", "sticker_finder_debug7"),
+		ab.Label("", "sticker_finder_debug8"),
 		ab.Button("Check Stickers Now", "sticker_finder_check"),
 		ab.Button("Show Nearest Stickers", "sticker_finder_show"),
 		ab.Switch("Hidden Stickers", "sticker_finder_hidden", true),
@@ -10479,7 +10787,10 @@ a.aU(),
 		ab.Button("Refresh Values", "auto_value_refresh"),
 		ab.Label("Beta: open a trade, Atlas reads"),
 		ab.Label("both offers + totals. Never accepts."),
+		ab.Label("Cub Buddy: follows you, collects tokens,"),
 		ab.Label("makes gifts. Equip/rename: Cub Console"),
+		ab.Label("(System page). No cub? Voucher, Bee Bear"),
+		ab.Label("Beesmas quest, rare RBC reward, or trade."),
 		ab.Label("Atlas never redeems/trades for you."),
 		ab.Label("Cub skins are tradable, separate from"),
 		ab.Label("the cub. Check value + demand first -"),
@@ -56386,6 +56697,17 @@ local function AnomalyCheck(Force, ConfirmedChange, Proof)
 	if BestDecision == "change" and BestRune and not Settings.Enabled and not ConfirmedChange then
 		Extra = " Turn on Auto Anomalies for Atlas to change it."
 	elseif BestDecision == "change" and BestRune then
+		-- Press needs proximity (FindRune/IsInReach): walk to rune first
+		-- so a far Press cannot silently no-op and burn the cap.
+		if BestRune.Instance then
+			pcall(function()
+				const Pos = if BestRune.Instance:IsA("BasePart") then BestRune.Instance.Position else BestRune.Instance:GetPivot().Position
+				const State = a.f()
+				if State.Humanoid and State.Root and (State.Root.Position - Pos).Magnitude > 12 then
+					a.C().WalkTo(State.Humanoid, State.Root, Pos, 4, true)
+				end
+			end)
+		end
 		const Result = Anomalies.ChangeGuarded(BestRune, Settings, BestProbe, ConfirmedChange == true)
 		if Result == "pressed" then
 			Extra = " Shape change sent once. Checking again soon."
@@ -56418,7 +56740,7 @@ local function AnomalyCheck(Force, ConfirmedChange, Proof)
 					const Pos = if RuneInst:IsA("BasePart") then RuneInst.Position else RuneInst:GetPivot().Position
 					const State = a.f()
 					if State.Humanoid and State.Root then
-						a.C().WalkTo(State.Humanoid, State.Root, Pos, 30, true)
+						a.C().WalkTo(State.Humanoid, State.Root, Pos, 4, true)
 					end
 				end)
 			end)
@@ -56894,13 +57216,15 @@ local function StickerCheck(Force, Proof)
 		-- Collect path: walk to nearest hidden sticker with Atlas movement.
 		-- Touching/clicking in game collects; no auto-stack ever here.
 		const Target = Nearest[1]
-		if Target and Target.Position and (Target.Distance or 9999) <= 400 and not StickerFinder.State.Collecting then
+		StickerFinder.State.Attempted = StickerFinder.State.Attempted or {}
+		if Target and Target.Position and (Target.Distance or 9999) <= 400 and not StickerFinder.State.Collecting and not StickerFinder.State.Attempted[Target.Key] then
+			StickerFinder.State.Attempted[Target.Key] = true
 			StickerFinder.State.Collecting = Target.Key
 			task.spawn(function()
 				pcall(function()
 					const State = a.f()
 					if State.Humanoid and State.Root then
-						a.C().WalkTo(State.Humanoid, State.Root, Target.Position, 25, true)
+						a.C().WalkTo(State.Humanoid, State.Root, Target.Position, 3, true)
 					end
 				end)
 				StickerFinder.State.Collecting = nil
